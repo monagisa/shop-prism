@@ -192,36 +192,15 @@ async function pullPage(pageNo) {
 
 /* 底部控件状态同步 */
 function syncLoadUI() {
-  const next = Math.min(state.pageNo || 1, state.totalPage || 1);
-  const from = $('#auto-from');
-  const to = $('#auto-to');
-  if (from && !from.__touched) from.value = String(next);
-  if (to && !to.__touched) to.value = String(Math.max(next, Math.min(state.totalPage || next, next + 4)));
-  const nextBtn = document.querySelector('[data-act="load-next"]');
-  if (nextBtn) {
-    nextBtn.disabled = !!state.loading;
-    nextBtn.style.opacity = state.loading ? 0.55 : 1;
-    nextBtn.textContent = state.finished ? '已全部加载' : '加载下一页';
-  }
-  const autoBtn = document.querySelector('[data-act="auto-toggle"]');
-  if (autoBtn) {
-    autoBtn.classList.toggle('running', !!state.auto);
-    autoBtn.innerHTML = state.auto ? '<i class="tri stop"></i>停止加载' : '<i class="tri"></i>自动加载';
-  }
   const pgOf = $('#pg-of');
   if (pgOf) {
-    /* 显示「本地第几页 / 接口总页数」，本地还没拉的页点「下一页」会自动补 */
     const localPages = Math.max(1, Math.ceil(state.list.length / (state.pageSize || 50)));
     pgOf.textContent = Math.max(localPages, state.totalPage || 1);
   }
-  const hint = $('#auto-hint');
-  if (hint) {
-    const f = Number(from && from.value) || 1;
-    const t = Number(to && to.value) || 1;
-    const n = t - f + 1;
-    const ps = state.actualPageSize || state.pageSize || 50;
-    hint.textContent = n > 0 ? `≈ ${n * ps} 条` : '';
-    hint.title = `每页 ${ps} 条，加载 ${n > 0 ? n : 0} 页 = ${Math.max(0, n) * ps} 条`;
+  const busy = $('#pg-busy');
+  if (busy) {
+    busy.textContent = state.finished ? '已全部加载' : '正在加载全部评价…';
+    busy.classList.toggle('done', !!state.finished);
   }
 }
 
@@ -253,42 +232,6 @@ async function loadNext() {
 }
 
 /* 自动加载：从 from 页连续拉到 to 页 */
-async function autoLoad() {
-  if (state.loading) return;
-  const from = Math.max(1, num(($('#auto-from') || {}).value) || state.pageNo || 1);
-  const to = Math.max(from, Math.min(60, num(($('#auto-to') || {}).value) || state.totalPage || from));
-  const gap = SPEED_GAP[($('#load-speed') || {}).value] || SPEED_GAP.normal;
-  state.auto = true;
-  state.loading = true;
-  syncLoadUI();
-  try {
-    for (let p = from; p <= to && state.auto; p++) {
-      const res = await pullPage(p);
-      state.pageNo = p + 1;
-      renderAll();
-      syncLoadUI();
-      if (!res.got) {
-        state.finished = true;
-        break;
-      }
-      const total = num(($('#total') || {}).textContent);
-      if (total && state.list.length >= total) {
-        state.finished = true;
-        break;
-      }
-      if (p < to) await new Promise((r) => setTimeout(r, gap));
-    }
-  } catch (e) {
-    toast(`采集中断：${e.message}`, 'error');
-  } finally {
-    state.auto = false;
-    state.loading = false;
-    setProgress(false);
-    buildFilters();
-    renderAll();
-    syncLoadUI();
-  }
-}
 
 /* 重新采集：清空后连续拉到最后一页（点右上「重新采集」用） */
 async function collectAll() {
@@ -1095,7 +1038,7 @@ function bindEvents() {
   $('.pager').addEventListener('click', async (e) => {
     const b = e.target.closest('.pg-btn');
     /* 「加载下一页 / 自动加载」由下面统一的 data-act 分发处理 */
-    if (!b || b.dataset.act === 'load-next' || b.dataset.act === 'auto-toggle') return;
+    if (!b) return;
     const act = b.dataset.act;
     const totalPage = () => Math.max(1, Math.ceil(visibleList().length / state.pageSize));
     if (act === 'prev') {
@@ -1108,7 +1051,6 @@ function bindEvents() {
         /* 已经在最后一页：自动去接口取下一页（50 条）再翻过去 */
         if (state.finished || state.loading) return;
         b.classList.add('is-busy');
-        await loadNext();
         b.classList.remove('is-busy');
         if (totalPage() > state.page) state.page += 1;
         renderTable();
@@ -1119,14 +1061,6 @@ function bindEvents() {
     }
   });
   /* 页范围输入被用户改过就不再自动覆盖 */
-  ['auto-from', 'auto-to'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener('input', () => {
-      el.__touched = true;
-    });
-  });
-  $('#load-speed').addEventListener('change', () => syncLoadUI());
   $('#pg-go').addEventListener('change', async (e) => {
     const target = Math.max(1, Number(e.target.value) || 1);
     /* 跳到还没加载的页：自动把中间缺的页补上 */
@@ -1175,15 +1109,6 @@ function bindEvents() {
     }
     if (act === 'dl-setting') toggleDlset();
     if (act === 'col-setting') toast('列设置：默认展示全部 13 列');
-    if (act === 'load-next') loadNext();
-    if (act === 'auto-toggle') {
-      if (state.auto) {
-        state.auto = false;
-        toast('已停止自动加载', 'info');
-      } else {
-        autoLoad();
-      }
-    }
   });
 
   /* 关键词切换 */
@@ -2403,7 +2328,7 @@ function renderAll() {
   } catch (e) {
     toast(`读取商品信息失败：${e.message}`, 'error');
   }
-  /* 交给分页采集接管 loading 状态；首屏只拉第 1 页，其余由底下「加载下一页 / 自动加载」按需取 */
+  /* 打开就把所有页都拉回来（不再有「加载下一页 / 自动加载」这一套） */
   state.loading = false;
-  await loadNext();
+  await collectAll();
 })();

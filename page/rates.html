@@ -112,26 +112,8 @@
       <div class="pager">
         <span class="pg-tip">
           <i class="pg-i">i</i>已成功加载：<b id="loaded">0</b>/<b id="total">0</b> 条数据
-          <span class="pg-help" title="默认只拉第 1 页，其余用「加载下一页」或「自动加载」分批取回">?</span>
         </span>
-        <div class="pg-load">
-          <button class="load-btn primary" data-act="load-next">加载下一页</button>
-          <span class="load-auto">
-            <button class="auto-btn" data-act="auto-toggle"><i class="tri"></i>自动加载</button>
-            <input class="pg-num-in" id="auto-from" value="2" title="起始页" />
-            <span class="wave">~</span>
-            <input class="pg-num-in" id="auto-to" value="2" title="结束页" />
-            <span class="load-unit">页</span>
-            <span class="load-hint" id="auto-hint">≈ 100 条</span>
-          </span>
-          <span class="load-speed">加载速度
-            <select class="sel mini" id="load-speed">
-              <option value="slow">慢</option>
-              <option value="normal" selected>正常</option>
-              <option value="fast">快</option>
-            </select>
-          </span>
-        </div>
+        <span class="pg-busy" id="pg-busy">正在加载全部评价…</span>
         <div class="pg-right">
           <button class="pg-btn" data-act="prev">‹</button>
           <span class="pg-num" id="pg-num">1</span>
