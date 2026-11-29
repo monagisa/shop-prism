@@ -387,7 +387,7 @@ function typeTag(t) {
   if (t === 'good') return '<span class="tag-good">好评</span>';
   if (t === 'mid') return '<span class="tag-mid">中评</span>';
   if (t === 'bad') return '<span class="tag-bad">差评</span>';
-  return '<span class="tag-none">未标注</span>';
+  return '<span class="tag-none" title="平台未提供这条评价的类型">未标注</span>';
 }
 
 function picsCell(pics, video, videoCover) {

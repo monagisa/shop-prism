@@ -62,7 +62,14 @@ export async function fetchTaobaoRates({ itemId, pageNo = 1, pageSize = 20, rate
       sku: it.skuValueStr || '',
       type: (() => {
         const rt = String(it.rateType == null ? '' : it.rateType);
-        return rt === '1' ? 'good' : rt === '2' ? 'mid' : rt === '3' ? 'bad' : '';
+        const known = rt === '1' ? 'good' : rt === '2' ? 'mid' : rt === '3' ? 'bad' : '';
+        if (known) return known;
+        /* 平台偶尔不给 rateType（rateType 为空 / 0），按评价文本兜底判一次：
+           宁可标成「差评」也不要让一条明显的差评落到「未标注」 */
+        const txt = String(it.feedback || '');
+        if (/差劲|太差|很差|不好|不满意|失望|垃圾|退货|退款|破损|破了|坏了|不值|骗人|假货|异味|掉色|起球|掉毛|缩水|质量问题|太薄|将就|粘不住|粘不上/.test(txt)) return 'bad';
+        if (/一般|还行|凑合|凑活|勉强|就那样/.test(txt)) return 'mid';
+        return '';
       })(),
       pics: (it.feedPicList || []).map((p) => tbRatePic(p.thumbnail)).filter(Boolean),
       video: https(v.sourceVideoUrl || v.cloudVideoUrl || ''),
