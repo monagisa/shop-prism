@@ -2170,7 +2170,8 @@ function topWords(list, limit = 30) {
       .replace(/^[该此]用户(觉得|认为|表示)?/g, '')
       .replace(/[该此]用户(觉得|认为)/g, '')
       /* 平台默认/占位文案不是真实评价内容，先整段剔掉 */
-      .replace(/此用户未填写评价内容/g, '')
+      .replace(/[该此]?用户?未填写评价内容?/g, '')
+      .replace(/未填写评价内容?/g, '')
       .replace(/评价方未及时(做出|作出)评价[^，。]*/g, '')
       .replace(/未及时(主动)?评价/g, '')
       .replace(/及时主动评价/g, '')
@@ -2186,7 +2187,8 @@ function topWords(list, limit = 30) {
         for (let i = 0; i + len <= chunk.length; i++) {
           const w = chunk.slice(i, i + len);
           if (STOP.has(w)) continue;
-          if (/用户|觉得|认为|评价方|该商|此商|评价|好评$/.test(w) && !/好评率/.test(w)) continue;
+          if (/用户|觉得|认为|评价方|该商|此商|评价|默认|系统|未及时|主动|未填写|填写/.test(w) && !/好评率/.test(w)) continue;
+          if (/[了的地得]/.test(w) && w.length >= 3) continue;
           if (/^(.)\1+$/.test(w)) continue;
           freq.set(w, (freq.get(w) || 0) + 1);
         }
@@ -2327,7 +2329,7 @@ function renderWords() {
     $('#wf-tip').textContent = '统计中…';
     return;
   }
-  const PLACEHOLDER = /(未及时(主动)?评价|及时主动评价|系统默认好评|默认好评|未填写评价内容)/;
+  const PLACEHOLDER = /(未及时|及时主动|默认(给出)?好评|系统默认|未填写评价内容|此用户未填写|评价方)/;
   const real = state.list.filter((x) => x.content && !PLACEHOLDER.test(x.content));
   const pool =
     state.wfMode === 'good'
