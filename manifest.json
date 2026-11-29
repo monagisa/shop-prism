@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ShopPrism",
-  "version": "1.16.0",
+  "version": "1.16.1",
   "description": "One-click export product images, videos, SKUs, detail shots and buyer shows; crawl product info, all reviews and review analytics. 电商运营工具箱：商品素材批量下载 + 评价采集与分析。",
   "minimum_chrome_version": "104",
   "permissions": [

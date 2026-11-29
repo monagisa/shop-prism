@@ -1209,7 +1209,7 @@ function bindEvents() {
     });
   }
 
-  $('[data-wf]').forEach((b) =>
+  $$('[data-wf]').forEach((b) =>
     b.addEventListener('click', () => {
       $$('[data-wf]').forEach((x) => x.classList.toggle('on', x === b));
       state.wfMode = b.dataset.wf;
@@ -2168,7 +2168,14 @@ function topWords(list, limit = 30) {
   list.forEach((it) => {
     const txt = String(it.content || '')
       .replace(/^[该此]用户(觉得|认为|表示)?/g, '')
-      .replace(/[该此]用户(觉得|认为)/g, '');
+      .replace(/[该此]用户(觉得|认为)/g, '')
+      /* 平台默认/占位文案不是真实评价内容，先整段剔掉 */
+      .replace(/此用户未填写评价内容/g, '')
+      .replace(/评价方未及时(做出|作出)评价[^，。]*/g, '')
+      .replace(/未及时(主动)?评价/g, '')
+      .replace(/及时主动评价/g, '')
+      .replace(/系统默认好评/g, '')
+      .replace(/默认好评/g, '');
     /* 先按标点切成短句，避免跨句拼出无意义片段 */
     const segs = txt.split(/[，。！？、；：,.!?;:\s~～…—\-（）()【】\[\]]+/);
     segs.forEach((seg) => {
@@ -2179,7 +2186,7 @@ function topWords(list, limit = 30) {
         for (let i = 0; i + len <= chunk.length; i++) {
           const w = chunk.slice(i, i + len);
           if (STOP.has(w)) continue;
-          if (/用户|觉得|认为|评价方|该商|此商/.test(w)) continue;
+          if (/用户|觉得|认为|评价方|该商|此商|评价|好评$/.test(w) && !/好评率/.test(w)) continue;
           if (/^(.)\1+$/.test(w)) continue;
           freq.set(w, (freq.get(w) || 0) + 1);
         }
@@ -2320,16 +2327,18 @@ function renderWords() {
     $('#wf-tip').textContent = '统计中…';
     return;
   }
+  const PLACEHOLDER = /(未及时(主动)?评价|及时主动评价|系统默认好评|默认好评|未填写评价内容)/;
+  const real = state.list.filter((x) => x.content && !PLACEHOLDER.test(x.content));
   const pool =
     state.wfMode === 'good'
-      ? state.list.filter((x) => x.type === 'good')
+      ? real.filter((x) => x.type === 'good')
       : state.wfMode === 'bad'
-      ? state.list.filter((x) => x.type === 'bad' || x.type === 'mid')
-      : state.list;
-  $('#wf-tip').textContent = `${pool.length} 条评价文本`;
+      ? real.filter((x) => x.type === 'bad' || x.type === 'mid')
+      : real;
+  $('#wf-tip').textContent = `${pool.length} 条有效评价文本` + (state.list.length > pool.length ? `（已剔除 ${state.list.length - pool.length} 条系统默认好评）` : '');
   const words = topWords(pool, 40);
   if (!words.length) {
-    $('#cloud').innerHTML = '<div class="kw-empty">还没有足够的评价文本</div>';
+    $('#cloud').innerHTML = '<div class="kw-empty">这一页的评价大多是系统默认好评，词云样本不足。<br />可以点「加载下一页」多取几页，或切到「好评 / 中差评」看看。</div>';
     $('#wf-bars').innerHTML = '';
     return;
   }
