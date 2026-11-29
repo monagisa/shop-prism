@@ -1,0 +1,17 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 6000 },
+  {
+    "eval": "(()=>{const t=[...document.querySelectorAll('a,div,li,span')].find(e=>/^商品详情$/.test((e.innerText||'').trim())); if(t){t.click(); return 'clicked'} return 'notfound'})()"
+  },
+  { "wait": 4000 },
+  { "eval": "window.scrollTo(0, document.body.scrollHeight); 'scrolled-bottom'" },
+  { "wait": 5000 },
+  {
+    "eval": "JSON.stringify({bigImgs:[...document.querySelectorAll('img')].filter(i=>(i.naturalWidth>=600)||(i.getBoundingClientRect().width>=600)).map(i=>({w:i.naturalWidth,cls:(i.className||'').toString().slice(0,40),src:(i.src||i.dataset.lazyload||'').slice(0,100),pcls:(i.parentElement&&i.parentElement.className||'').toString().slice(0,50),gpp:(i.parentElement&&i.parentElement.parentElement&&i.parentElement.parentElement.className||'').toString().slice(0,50)})).slice(0,20)})"
+  },
+  {
+    "eval": "JSON.stringify([...document.querySelectorAll('[class*=\"shop\"],[id*=\"shop\"],[class*=\"Shop\"],[id*=\"Shop\"]')].slice(0,15).map(e=>({tag:e.tagName,cls:(e.className||'').toString().slice(0,45),id:e.id,t:(e.innerText||'').trim().slice(0,40)})))"
+  },
+  { "shot": "shot-real-jd-desc2" }
+]

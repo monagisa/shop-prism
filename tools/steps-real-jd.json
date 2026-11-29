@@ -1,0 +1,8 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 7000 },
+  {
+    "eval": "JSON.stringify({panel:!!document.getElementById('dts_item'), host:location.host, tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' ')), info:[...document.querySelectorAll('#dts_item .ig-item')].map(e=>e.innerText.replace(/\\n/g,'=')), cells:document.querySelectorAll('#dts_item .cell').length, img0:(document.querySelector('#dts_item .cell img')||{}).src})"
+  },
+  { "shot": "shot-real-jd" }
+]

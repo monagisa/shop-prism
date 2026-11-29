@@ -1,0 +1,13 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  {
+    "eval": "JSON.stringify({scripts:[...document.querySelectorAll('script[src*=\"chrome-extension\"]')].map(s=>s.src), bridgeFlag: typeof window.__DTS_PRO_BRIDGE__, hasMtop: !!(window.lib&&window.lib.mtop&&window.lib.mtop.request)})"
+  },
+  {
+    "eval": "(()=>{const c=document.querySelector('meta[http-equiv=\"Content-Security-Policy\"]'); return JSON.stringify({metaCsp: c?c.content.slice(0,120):null})})()"
+  },
+  {
+    "eval": "(async()=>{ return await new Promise(res=>{ const id='probe1'; const onMsg=(ev)=>{const m=ev.data; if(m&&m.from==='dts_pro_page'&&m.id===id){window.removeEventListener('message',onMsg); res('bridge replied: ok='+m.ok+' hasMtop='+(m.data&&m.data.hasMtop));}}; window.addEventListener('message',onMsg); window.postMessage({from:'dts_pro_cs', id, type:'ping'}, '*'); setTimeout(()=>res('ping timeout'),3000); }) })()"
+  }
+]

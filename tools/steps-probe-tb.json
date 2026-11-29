@@ -1,0 +1,17 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=601885128800" },
+  { "wait": 8000 },
+  { "eval": "window.scrollTo(0, document.body.scrollHeight); 'scrolled'" },
+  { "wait": 4000 },
+  { "eval": "window.scrollTo(0, document.body.scrollHeight * 0.8); 'scrolled2'" },
+  { "wait": 3000 },
+  {
+    "eval": "JSON.stringify({descSel:['#description','#J_DivItemDesc','#desc-lazyload-container','[class*=\"descV8\"]','[class*=\"DetailDesc--\"]','#J_Desc','[class*=\"desc-root\"]','[class*=\"detail-desc\"]','[data-spm=\"d1\"]','#content','[class*=\"ItemDetail\"]'].map(s=>({s,n:document.querySelectorAll(s).length})), imgAll:[...document.querySelectorAll('img')].length, bigImgs:[...document.querySelectorAll('img')].filter(i=>{const w=i.naturalWidth||i.width;return w>=700}).length})"
+  },
+  {
+    "eval": "JSON.stringify([...document.querySelectorAll('img')].filter(i=>{const r=i.getBoundingClientRect();return r.width>=600||(i.naturalWidth>=700)}).slice(0,25).map(i=>({w:i.naturalWidth,cls:(i.className||'').toString().slice(0,40),src:(i.src||'').slice(0,110),pcls:(i.parentElement&&i.parentElement.className||'').toString().slice(0,40)})))"
+  },
+  {
+    "eval": "JSON.stringify({video:[...document.querySelectorAll('video')].map(v=>({src:v.src||v.currentSrc,poster:v.poster,cls:(v.className||'').toString().slice(0,30)})), videoSel:['video','[class*=\"video\"] video','[class*=\"Video\"]','[class*=\"mainVideo\"]','[class*=\"thumbnailsWrap\"] [class*=\"video\"]'].map(s=>({s,n:document.querySelectorAll(s).length}))})"
+  }
+]

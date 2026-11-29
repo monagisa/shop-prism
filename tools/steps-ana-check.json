@@ -1,0 +1,10 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 12000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-tool=\"rate-analysis\"]'); if(!b) return 'no btn'; b.click(); return 'clicked'})()" },
+  { "wait": 35000 },
+  {
+    "eval": "(()=>{const bd=document.querySelector('#dts_ana_mask .dts-ana-bd'); const box=document.querySelector('#dts_ana_mask .dts-ana'); return JSON.stringify({h:Math.round(box.getBoundingClientRect().height), txt:(bd.innerText||'').replace(/\\n+/g,' | ').slice(0,300)})})()"
+  },
+  { "shot": "shot-analysis" }
+]

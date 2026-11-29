@@ -1,0 +1,11 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=601885128800" },
+  { "wait": 9000 },
+  { "eval": "JSON.stringify({tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' ')), warn:!!document.body.innerText.match(/访问异常|异常提示/)})" },
+  { "eval": "document.querySelector('#dts_item [data-act=\"download-all\"]').click(); 'download-all clicked'" },
+  { "wait": 30000 },
+  {
+    "eval": "JSON.stringify({tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' ')), modal:!!document.getElementById('dts_dialog_mask'), stage:(document.querySelector('#dts_dialog_mask .dts-stage')||{}).innerText, done:document.querySelectorAll('#dts_dialog_mask .dts-task-list li.done').length, failed:document.querySelectorAll('#dts_dialog_mask .dts-task-list li.failed').length})"
+  },
+  { "shot": "shot-real-tb-all" }
+]

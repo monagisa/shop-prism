@@ -1,0 +1,7 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 13000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-tool=\"rate-analysis\"]'); if(!b) return 'no btn'; b.click(); return 'clicked'})()" },
+  { "wait": 3000 },
+  { "eval": "document.querySelectorAll('iframe').length + ' iframes'" }
+]

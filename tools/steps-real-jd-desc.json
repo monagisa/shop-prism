@@ -1,0 +1,10 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 6500 },
+  { "eval": "document.querySelector('#dts_item [data-group=\"desc\"]').click(); 'clicked-desc-tab'" },
+  { "wait": 12000 },
+  {
+    "eval": "JSON.stringify({tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' ')), cells:document.querySelectorAll('#dts_item .cell').length, imgs:[...document.querySelectorAll('#dts_item .cell img')].slice(0,5).map(i=>i.src.slice(0,90))})"
+  },
+  { "shot": "shot-real-jd-detc-tab" }
+]

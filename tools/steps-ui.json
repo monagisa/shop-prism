@@ -1,0 +1,18 @@
+[
+  { "eval": "document.querySelector('#dts_item .cell img').click(); 'preview'" },
+  { "wait": 1200 },
+  { "shot": "shot-preview" },
+  { "eval": "document.querySelector('#dts_preview .pv-nav.next').click(); document.querySelector('#dts_preview .pv-cur').textContent" },
+  { "wait": 600 },
+  { "eval": "document.querySelector('#dts_preview [data-act=\"close\"]').click(); 'closed'" },
+  { "wait": 400 },
+  { "eval": "document.querySelector('#dts_item .act-settings').click(); 'settings'" },
+  { "wait": 600 },
+  { "shot": "shot-settings", "clip": { "x": 1060, "y": 105, "width": 345, "height": 560, "scale": 2 } },
+  { "eval": "document.querySelector('#dts_item [data-act=\"back\"]').click(); 'back'" },
+  { "wait": 400 },
+  { "eval": "document.querySelector('#dts_item .act-collapse').click(); 'collapsed'" },
+  { "wait": 500 },
+  { "shot": "shot-collapsed", "clip": { "x": 1330, "y": 100, "width": 110, "height": 200, "scale": 3 } },
+  { "eval": "document.querySelector('#dts_item .act-expand').click(); 'expanded'" }
+]

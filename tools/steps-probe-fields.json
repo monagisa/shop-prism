@@ -1,0 +1,16 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 9000 },
+  {
+    "eval": "(()=>{const r=window.__ICE_APP_CONTEXT__.loaderData.home.data.res; const it=r.item||{}; const sk=r.skuBase||{}; return JSON.stringify({itemKeys:Object.keys(it).slice(0,60), skuProps:(sk.props||[]).length, skuCount:(sk.skus||[]).length, hasSeller:!!r.seller, sellerKeys:Object.keys(r.seller||{}).slice(0,20)})})()"
+  },
+  {
+    "eval": "(()=>{const r=window.__ICE_APP_CONTEXT__.loaderData.home.data.res; const it=r.item||{}; const pick={itemId:it.itemId,title:it.title,sellerId:it.sellerId,shopName:it.shopName,vagueSellCount:it.vagueSellCount,sellCount:it.sellCount,commentCount:it.commentCount,collectCount:it.collectCount,askAllCount:it.askAllCount,payByrCnt:it.payByrCnt,rootCategory:it.rootCategory,categoryId:it.categoryId,brand:it.brand,itemUrl:it.itemUrl};return JSON.stringify(pick)})()"
+  },
+  {
+    "eval": "(()=>{const c=window.__ICE_APP_CONTEXT__.loaderData.home.data.res.componentsVO||{};const out={};for(const k of Object.keys(c)){const v=c[k];out[k]=v&&typeof v==='object'?Object.keys(v).slice(0,12):typeof v;}return JSON.stringify(out).slice(0,2000)})()"
+  },
+  {
+    "eval": "(()=>{const t=document.body.innerText;const g=(re)=>{const m=t.match(re);return m?m[0]:null};return JSON.stringify({已售:g(/已售[^\\s]{0,10}/),评价:g(/\\d[\\d.]*万?\\+?条评价|评价[^\\s]{0,8}/),收藏:g(/收藏[^\\s]{0,8}/),问大家:g(/问大家[^\\s]{0,8}/),付款:g(/[\\d.]+万?\\+?人付款/),旺旺:g(/(旺旺|掌柜)[:：]?\\s*[\\w\\u4e00-\\u9fa5]{2,20}/)})})()"
+  }
+]

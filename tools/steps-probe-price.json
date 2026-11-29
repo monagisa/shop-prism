@@ -1,0 +1,13 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 9000 },
+  {
+    "eval": "JSON.stringify({price:['[class*=\"priceText\"]','[class*=\"price--\"]','[class*=\"Price\"]','.tm-price','#J_PromoPriceNum'].map(s=>({s,n:document.querySelectorAll(s).length,t:((document.querySelector(s)||{}).innerText||'').slice(0,40)})), crumb:['[class*=\"crumb\"]','[class*=\"Breadcrumb\"]','[class*=\"outline\"] a'].map(s=>({s,n:document.querySelectorAll(s).length,t:((document.querySelector(s)||{}).innerText||'').slice(0,60)}))})"
+  },
+  {
+    "eval": "(()=>{const t=document.body.innerText;return JSON.stringify({hasYuan:/¥/.test(t), sold:(t.match(/已售[^\\n]{0,12}/)||[''])[0], pay:(t.match(/[\\d.]+万?\\+?人付款/)||[''])[0], coll:(t.match(/[\\d.]+万?\\+?人收藏/)||[''])[0], comment:(t.match(/[\\d.]+万?\\+?条评价/)||[''])[0]})})()"
+  },
+  {
+    "eval": "(()=>{const c=window.__ICE_APP_CONTEXT__.loaderData.home.data.res.componentsVO||{};return JSON.stringify(Object.keys(c).filter(k=>/crumb|cat|sold|count|sell|collect|ask|rate/i.test(k)))})()"
+  }
+]

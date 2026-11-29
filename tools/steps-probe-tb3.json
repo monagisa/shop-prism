@@ -1,0 +1,13 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 8000 },
+  {
+    "eval": "(()=>{const out=[];const seen=new Set();const walk=(o,p,d)=>{if(d>9||!o||typeof o!=='object'||seen.has(o))return;seen.add(o);let ks=[];try{ks=Object.keys(o)}catch(e){return}for(const k of ks){const v=o[k];const np=p?p+'.'+k:k;if(/desc/i.test(k)&&v!=null&&typeof v!=='object')out.push(np+' = '+String(v).slice(0,150));else if(v&&typeof v==='object')walk(v,np,d+1);}};walk(window.__ICE_APP_CONTEXT__||window,'',0);return JSON.stringify(out.slice(0,40))})()"
+  },
+  {
+    "eval": "JSON.stringify({top:Object.keys(window.__ICE_APP_CONTEXT__||{}).slice(0,20), appDataKeys:Object.keys((window.__ICE_APP_CONTEXT__||{}).AppData||{}).slice(0,30)})"
+  },
+  {
+    "eval": "(()=>{const c=window.__ICE_APP_CONTEXT__||{};const s=JSON.stringify(c);const m=s.match(/[^\"']{0,40}(?:pcADescUrl|taobaoDescUrl|descUrl|descVersion)[^,}]{0,180}/gi);return JSON.stringify({size:s.length, hits:(m||[]).slice(0,10)})})()"
+  }
+]

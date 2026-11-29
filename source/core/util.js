@@ -1,0 +1,189 @@
+/**
+ * core/util.js —— 公共工具
+ */
+
+/** 与运行环境通讯（background） */
+export function callBackground(action, data, timeout = 30000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Request timeout: ' + action)), timeout);
+    try {
+      chrome.runtime.sendMessage({ action, data }, (res) => {
+        clearTimeout(timer);
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+        } else {
+          resolve(res);
+        }
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      reject(e);
+    }
+  });
+}
+
+/** 取首个命中元素（返回 {el, selector}） */
+export function pickOne(selectors, root = document) {
+  for (const sel of selectors) {
+    try {
+      const el = root.querySelector(sel);
+      if (el) return { el, selector: sel };
+    } catch (e) { /* 非法选择器忽略 */ }
+  }
+  return { el: null, selector: '' };
+}
+
+/** 取文本：折叠空白、去首尾引号、截断 */
+export function textOf(el, maxLen = 500) {
+  if (!el) return '';
+  const t = String(el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^["']|["']$/g, '').trim();
+  return t.slice(0, maxLen);
+}
+
+/** 依次尝试选择器，返回第一个非空文本 */
+export function pickText(selectors, maxLen = 500, root = document) {
+  for (const sel of selectors) {
+    try {
+      const el = root.querySelectorAll(sel);
+      for (const node of el) {
+        const t = textOf(node, maxLen);
+        if (t) return t;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  return '';
+}
+
+/**
+ * 图片 URL 归一化 —— 去掉缩略图后缀还原原图
+ * 与平台原图命名一致：_q50.jpg_.webp / _q90.jpg / _1200x1200.jpg / _430x430q90.jpg 等
+ */
+export function formatPicUrl(url) {
+  let t = String(url || '').trim();
+  if (!t) return '';
+  if (t.startsWith('//')) t = 'https:' + t;
+  t = t.replace(/_q\d+\.jpg_\.webp$/i, '')
+    .replace(/_q\d+\.jpg$/i, '')
+    .replace(/_\d+x\d+q\d+\.jpg$/i, '')
+    .replace(/_\d+x\d+\.jpg$/i, '')
+    .replace(/_\d+x\d+\.(jpg|png|webp)$/i, '')
+    .replace(/\.(jpg|png|webp)_\.webp$/i, '');
+  return t;
+}
+
+/** 补零：addPreZero(3, 2) => "03" */
+export function addPreZero(num, len) {
+  return String(num).padStart(Math.max(len || 2, 1), '0');
+}
+
+/** 从 URL 推断扩展名（去掉 query） */
+export function suffix(url) {
+  try {
+    const path = String(url).split('?')[0].split('#')[0];
+    const m = path.match(/\.([a-z0-9]{2,5})$/i);
+    if (!m) return 'jpg';
+    const ext = m[1].toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif'].includes(ext)) return ext === 'jpeg' ? 'jpg' : ext;
+    if (['mp4', 'm3u8', 'mov', 'm4a', 'mp3'].includes(ext)) return ext;
+    return 'jpg';
+  } catch (e) {
+    return 'jpg';
+  }
+}
+
+/** 解析 URL 查询参数 */
+export function parseUrl(url) {
+  const out = {};
+  try {
+    const u = new URL(url, location.href);
+    u.searchParams.forEach((v, k) => (out[k] = v));
+  } catch (e) { /* ignore */ }
+  return out;
+}
+
+/** 洗掉文件名非法字符（% 也去掉：chrome.downloads 会把 % 当 URL 转义起始符） */
+export function safeName(s, maxLen = 80) {
+  let t = String(s || '')
+    .replace(/[\\/:*?"<>|%\r\n\t]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (t.length > maxLen) t = t.slice(0, maxLen).replace(/[\s\-_（(【[]+$/, '');
+  return t || '未命名';
+}
+
+/** 延时 */
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ------------------------- 页面主世界桥（mtop） ------------------------- */
+
+let bridgePromise = null;
+
+/** 把 page/mtop.js 注入到页面主世界（只注一次，等它真正执行完再返回） */
+function ensurePageBridge() {
+  if (bridgePromise) return bridgePromise;
+  bridgePromise = new Promise((resolve) => {
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      resolve(ok);
+    };
+    try {
+      const s = document.createElement('script');
+      s.src = chrome.runtime.getURL('source/page/mtop.js');
+      s.async = false;
+      s.addEventListener('load', () => { s.remove(); finish(true); });
+      s.addEventListener('error', () => finish(false));
+      (document.head || document.documentElement).appendChild(s);
+      setTimeout(() => finish(true), 3000);
+    } catch (e) {
+      finish(false);
+    }
+  });
+  return bridgePromise;
+}
+
+/** 向页面主世界发一条请求并等回包 */
+export async function callPage(type, payload = {}, timeout = 12000) {
+  await ensurePageBridge();
+  return new Promise((resolve) => {
+    const id = 'dts_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    let settled = false;
+
+    const onMsg = (ev) => {
+      // 跨世界消息里 ev.source 不可靠，用 from + id 双重校验
+      const m = ev.data;
+      if (!m || m.from !== 'dts_pro_page' || m.id !== id) return;
+      settled = true;
+      window.removeEventListener('message', onMsg);
+      resolve({ ok: !!m.ok, data: m.data, error: m.error });
+    };
+
+    window.addEventListener('message', onMsg);
+    try {
+      window.postMessage({ from: 'dts_pro_cs', id, type, payload }, '*');
+    } catch (e) {
+      window.removeEventListener('message', onMsg);
+      return resolve({ ok: false, error: 'postMessage-failed' });
+    }
+
+    setTimeout(() => {
+      if (settled) return;
+      window.removeEventListener('message', onMsg);
+      resolve({ ok: false, error: 'timeout' });
+    }, timeout);
+  });
+}
+
+/** 通过页面主世界的 window.lib.mtop 代发一次接口请求（自动带签名） */
+export async function callMtop(api, v = '1.0', data = {}, timeout = 12000) {
+  const r = await callPage('mtop', { api, v, data }, timeout);
+  if (!r.ok) return { ok: false, error: r.error };
+  return { ok: true, data: r.data };
+}
+
+/** 轻提示 */
+export function toast(text, type = 'info', duration = 2200) {
+  const ev = new CustomEvent('dts-toast', { detail: { text, type, duration } });
+  window.dispatchEvent(ev);
+}

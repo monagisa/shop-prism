@@ -1,0 +1,5 @@
+[
+  {
+    "eval": "JSON.stringify({sheets:[...document.styleSheets].map(s=>({href:(s.href||'inline').split('/').pop(), rules:(()=>{try{return s.cssRules.length}catch(e){return 'blocked'}})()})), hasBsu:(()=>{try{return [...document.styleSheets].some(s=>/style-bsu/.test(s.href||''))}catch(e){return 'err'}})(), anaBox:(()=>{const e=document.querySelector('#dts_ana_mask .dts-ana'); if(!e) return null; const c=getComputedStyle(e); return {h:e.getBoundingClientRect().height, maxH:c.maxHeight, bg:c.backgroundColor, of:c.overflow}})()})"
+  }
+]

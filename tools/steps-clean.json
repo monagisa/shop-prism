@@ -1,0 +1,6 @@
+[
+  { "eval": "document.getElementById('dts_dialog_mask')?.remove(); 'closed'" },
+  { "wait": 1200 },
+  { "shot": "shot-panel-clean" },
+  { "eval": "JSON.stringify({grid:(()=>{const r=document.querySelector('#dts_item .grid').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)]})(), cells:[...document.querySelectorAll('#dts_item .cell')].map(c=>Math.round(c.getBoundingClientRect().width))})" }
+]

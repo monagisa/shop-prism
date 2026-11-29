@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>商品评价 · ShopPrism</title>
+  <link rel="stylesheet" href="../source/tokens.css" />
+  <link rel="stylesheet" href="rates.css" />
+  <link rel="stylesheet" href="rates-polish.css" />
+</head>
+<body>
+  <header class="app-top">
+    <div class="brand">
+      <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4 4 18.8h16L12 4.4Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M1.4 11.7h4.9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M14.9 9.7 22.5 5.6" stroke="#ffdf8a" stroke-width="1.7" stroke-linecap="round"/><path d="M16.2 11.9h6.3" stroke="#9bf0be" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 14.1 22.5 18.2" stroke="#ffb3b3" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+      <span class="brand-name">商品评价</span>
+    </div>
+    <div class="tipbar">
+      <span class="tip-ico">!</span>
+      <span>ShopPrism 全新升级：评价全量采集、多平台导出、SKU 与词频分析已就绪</span>
+    </div>
+    <div class="top-ops">
+      <button class="tbtn" data-act="clear-cache">清理缓存</button>
+      <button class="tbtn" data-act="reload">重新采集</button>
+      <button class="tbtn" data-act="close">关闭</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <a class="tab on" data-tab="download">评价/买家秀下载</a>
+    <a class="tab" data-tab="analysis">评价分析</a>
+    <a class="tab" data-tab="sku">SKU分析</a>
+    <a class="tab" data-tab="words">词频分析</a>
+    <span class="tabs-spacer"></span>
+    <span class="prog" id="prog"><i></i><span class="prog-txt" id="prog-txt">正在采集…</span></span>
+  </nav>
+
+  <main class="app-body">
+    <!-- ========== 评价/买家秀下载 ========== -->
+    <section class="pane on" data-pane="download">
+      <div class="tool-row">
+        <div class="tl-group">
+          <span class="tl-label">排序</span>
+          <button class="seg on" data-sort="default">默认</button>
+          <button class="seg" data-sort="date">日期 <i class="caret">▾</i></button>
+        </div>
+        <div class="tl-group">
+          <select class="sel" id="flt-date"><option value="">请选择</option></select>
+          <select class="sel" id="flt-sku"><option value="">SKU筛选</option></select>
+        </div>
+        <div class="tl-group">
+          <span class="tl-label">过滤默认评价</span>
+          <span class="switch" id="flt-default"><i></i></span>
+        </div>
+        <div class="tl-group tl-count">当前表格中共有 <b id="row-count">0</b> 条数据</div>
+        <div class="tl-right">
+          <label class="search">
+            <svg class="sic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.3 10.3 14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <input id="q" placeholder="搜索评价内容 / 旺旺号 / SKU" />
+          </label>
+          <div class="dl-wrap">
+            <button class="tbtn" data-act="dl-setting">
+              <svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.2h12l-4.7 5.4v4.5l-2.6-1.5V8.6L2 3.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+              下载设置<i class="dlf-badge" id="dlf-badge"></i>
+            </button>
+            <div class="dlset" id="dlset"></div>
+          </div>
+          <div class="bulk-wrap">
+            <button class="tbtn primary" data-act="batch-dl">
+              <svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v7.4M5.2 6.9 8 9.7l2.8-2.8M2.9 12.6h10.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              批量下载 <i class="caret">▾</i>
+            </button>
+            <div class="bulk-menu" id="bulk-menu">
+              <button data-bulk="checked">下载选中<b id="bulk-ck">0</b></button>
+              <button data-bulk="all">下载全部<b id="bulk-all">0</b></button>
+              <button data-bulk="pic">下载带图评价<b id="bulk-pic">0</b></button>
+              <button data-bulk="video">下载带视频评价<b id="bulk-video">0</b></button>
+            </div>
+          </div>
+          <button class="tbtn" data-act="col-setting">
+            <svg class="bi" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.6h12M2 11.4h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="6" cy="4.6" r="1.9" fill="#fff" stroke="currentColor" stroke-width="1.4"/><circle cx="10.4" cy="11.4" r="1.9" fill="#fff" stroke="currentColor" stroke-width="1.4"/></svg>
+            设置
+          </button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="rt">
+          <thead>
+            <tr>
+              <th class="c-ck"><input type="checkbox" id="ck-all" /></th>
+              <th class="c-idx">序号</th>
+              <th class="c-nick">旺旺号</th>
+              <th class="c-time">初评时间 <i class="sortable">⇅</i></th>
+              <th class="c-type">评价类型</th>
+              <th class="c-sku">SKU</th>
+              <th class="c-body">初评</th>
+              <th class="c-pic">晒图/视频</th>
+              <th class="c-num">有用 <i class="sortable">⇅</i></th>
+              <th class="c-reply">追评</th>
+              <th class="c-time">追评时间</th>
+              <th class="c-pic">追评晒图/视频</th>
+              <th class="c-act">操作</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="tb-empty">
+          <div class="empty-ico">□</div>
+          <p>还没有数据。点右上「重新采集」或等评价接口返回。</p>
+        </div>
+      </div>
+
+      <div class="pager">
+        <span class="pg-tip">
+          <i class="pg-i">i</i>已成功加载：<b id="loaded">0</b>/<b id="total">0</b> 条数据
+          <span class="pg-help" title="默认只拉第 1 页，其余用「加载下一页」或「自动加载」分批取回">?</span>
+        </span>
+        <div class="pg-load">
+          <button class="load-btn primary" data-act="load-next">加载下一页</button>
+          <span class="load-auto">
+            <button class="auto-btn" data-act="auto-toggle"><i class="tri"></i>自动加载</button>
+            <input class="pg-num-in" id="auto-from" value="2" title="起始页" />
+            <span class="wave">~</span>
+            <input class="pg-num-in" id="auto-to" value="2" title="结束页" />
+            <span class="load-unit">页</span>
+            <span class="load-hint" id="auto-hint">≈ 100 条</span>
+          </span>
+          <span class="load-speed">加载速度
+            <select class="sel mini" id="load-speed">
+              <option value="slow">慢</option>
+              <option value="normal" selected>正常</option>
+              <option value="fast">快</option>
+            </select>
+          </span>
+        </div>
+        <div class="pg-right">
+          <button class="pg-btn" data-act="prev">‹</button>
+          <span class="pg-num" id="pg-num">1</span>
+          <span class="pg-of">/ <b id="pg-of">1</b></span>
+          <button class="pg-btn" data-act="next">›</button>
+          <span class="pg-go">前往 <input id="pg-go" value="1" /> 页</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 评价分析 ========== -->
+    <section class="pane" data-pane="analysis">
+      <div class="card">
+        <div class="card-hd"><span class="card-title">评价类型分析</span><span class="card-tip">已加载 <b id="ana-loaded">0</b> · 已识别 <b id="ana-total">0</b></span></div>
+        <div class="type-stats">
+          <div class="ts"><span class="ts-k">好评</span><span class="ts-v good" id="ts-good">0%</span><span class="ts-n" id="ts-good-n">0条</span></div>
+          <div class="ts"><span class="ts-k">中评</span><span class="ts-v mid" id="ts-mid">0%</span><span class="ts-n" id="ts-mid-n">0条</span></div>
+          <div class="ts"><span class="ts-k">差评</span><span class="ts-v bad" id="ts-bad">0%</span><span class="ts-n" id="ts-bad-n">0条</span></div>
+          <div class="ts"><span class="ts-k">中差评率</span><span class="ts-v bad" id="ts-badrate">0%</span><span class="ts-n" id="ts-badrate-n">0条</span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">评价结构</span><span class="card-tip" id="struct-tip">0 条有效评价</span></div>
+          <div class="donut-box">
+            <div id="donut"></div>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title">评价类型趋势</span><span class="card-tip" id="trend-tip">0 个评价日</span></div>
+          <div class="trend-legend">
+            <span><i class="dot good"></i>好评率</span><span><i class="dot mid"></i>中评率</span><span><i class="dot bad"></i>差评率</span><span><i class="bar-i"></i>评价量</span>
+          </div>
+          <div id="trend" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">SKU 差评率</span>
+            <span class="card-tip" id="sku-tip">0 条含 SKU 评价 · 0 个 SKU</span>
+            <span class="hd-right">样本门槛 <input class="num-in" id="sku-gate" value="10" /> </span>
+          </div>
+          <div id="sku-bad" class="chart-box tall"></div>
+        </div>
+        <div class="card">
+          <div class="card-hd">
+            <span class="card-title">问题关键词</span>
+            <span class="card-tip" id="kw-tip">0 条评价文本</span>
+            <span class="hd-right">
+              <button class="seg on" data-kw="bad">中差评</button>
+              <button class="seg" data-kw="all">差评</button>
+            </span>
+          </div>
+          <div id="kw-box" class="kw-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== SKU 分析 ========== -->
+    <section class="pane" data-pane="sku">
+      <div class="card" id="sku-dims">
+        <div class="card-hd"><span class="card-title">规格维度</span><span class="card-tip">勾选后参与统计</span></div>
+        <div class="dim-list" id="dim-list"><span class="dim-empty">暂无规格数据</span></div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">SKU 评价占比</span><span class="card-tip" id="skupie-tip">0 个组合</span></div>
+          <div id="skupie" class="chart-box tall"></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title">SKU 评价时间分布</span><span class="card-tip" id="skutime-tip">按日</span></div>
+          <div id="skutime" class="chart-box tall"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">SKU 明细</span><span class="card-tip" id="skutab-tip">0 行</span></div>
+        <div class="table-wrap short">
+          <table class="rt">
+            <thead><tr><th class="c-sku">SKU</th><th class="c-num">评论条数 <i class="sortable">⇅</i></th><th class="c-num">占比 <i class="sortable">⇅</i></th></tr></thead>
+            <tbody id="sku-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 词频分析 ========== -->
+    <section class="pane" data-pane="words">
+      <div class="card">
+        <div class="card-hd">
+          <span class="card-title">评价词频</span>
+          <span class="card-tip" id="wf-tip">0 条评价文本</span>
+          <span class="hd-right">
+            <button class="tbtn" id="wc-export">导出图片</button>
+            <button class="seg on" data-wf="all">全部</button>
+            <button class="seg" data-wf="good">好评</button>
+            <button class="seg" data-wf="bad">中差评</button>
+          </span>
+        </div>
+        <div class="cloud" id="cloud"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">词频排行</span><span class="card-tip">前 40</span></div>
+        <div id="wf-bars" class="wf-bars"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+  <script type="module" src="rates.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+[
+  { "wait": 800 },
+  { "eval": "JSON.stringify([...document.querySelectorAll('#dts_item .cell img')].map(i=>({src:i.getAttribute('src'),complete:i.complete,w:i.naturalWidth,box:i.getBoundingClientRect().width,display:getComputedStyle(i).display,op:getComputedStyle(i).opacity})))" },
+  { "eval": "JSON.stringify({cellBox:(()=>{const c=document.querySelector('#dts_item .cell');const r=c.getBoundingClientRect();return [r.width,r.height]})(),imgBox:(()=>{const c=document.querySelector('#dts_item .cell img');const r=c.getBoundingClientRect();return [r.width,r.height]})()})" }
+]

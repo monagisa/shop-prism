@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "ShopPrism",
+  "version": "1.16.0",
+  "description": "One-click export product images, videos, SKUs, detail shots and buyer shows; crawl product info, all reviews and review analytics. 电商运营工具箱：商品素材批量下载 + 评价采集与分析。",
+  "minimum_chrome_version": "104",
+  "permissions": [
+    "cookies",
+    "downloads",
+    "scripting",
+    "storage",
+    "tabs",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "script/service_worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["script/content_scripts.js"],
+      "css": ["source/tokens.css", "source/style.css", "source/style-bsu.css"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["source/*", "script/*", "icons/*", "page/*"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ShopPrism"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "csp", "enabled": true, "path": "rules/csp.json" }
+    ]
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

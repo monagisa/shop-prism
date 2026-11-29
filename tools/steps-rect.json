@@ -1,0 +1,3 @@
+[
+  { "eval": "window.__dtsClip = (()=>{const r=document.getElementById('dts_item').getBoundingClientRect();return {x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)}})(); JSON.stringify(window.__dtsClip)" }
+]

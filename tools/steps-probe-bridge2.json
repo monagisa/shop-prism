@@ -1,0 +1,7 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  {
+    "eval": "(async()=>{ return await new Promise(res=>{ const id='probe2'; const onMsg=(ev)=>{const m=ev.data; if(m&&m.from==='dts_pro_page'&&m.id===id){window.removeEventListener('message',onMsg); const s=m.data?JSON.stringify(m.data):''; const html=(m.data&&m.data.data&&m.data.data.pcDescContent)||''; res('ok='+m.ok+' err='+m.error+' len='+s.length+' imgsInHtml='+((html.match(/<img/gi)||[]).length));}}; window.addEventListener('message',onMsg); window.postMessage({from:'dts_pro_cs', id, type:'mtop', payload:{api:'mtop.taobao.detail.getdesc', v:'6.0', data:{id:'1068511548637'}}}, '*'); setTimeout(()=>res('mtop timeout'),15000); }) })()"
+  }
+]

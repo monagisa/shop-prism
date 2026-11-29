@@ -1,0 +1,892 @@
+/* ================= 买家秀下载设置弹窗 ================= */
+#dts_bsu_mask .dts-btn,
+#dts_bsu_prev .dts-btn,
+#dts_ana_mask .dts-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  border: 1px solid #dcdfe6;
+  background: #fff;
+  color: #1f2329;
+  user-select: none;
+  transition: all 0.15s;
+}
+
+#dts_bsu_mask .dts-btn:hover,
+#dts_bsu_prev .dts-btn:hover,
+#dts_ana_mask .dts-btn:hover {
+  border-color: var(--dts-primary, #0551fd);
+  color: var(--dts-primary, #0551fd);
+}
+
+#dts_bsu_mask .dts-btn.primary,
+#dts_bsu_prev .dts-btn.primary,
+#dts_ana_mask .dts-btn.primary {
+  background: var(--dts-primary, #0551fd);
+  border-color: var(--dts-primary, #0551fd);
+  color: #fff;
+}
+
+#dts_bsu_mask .dts-btn.primary:hover,
+#dts_bsu_prev .dts-btn.primary:hover,
+#dts_ana_mask .dts-btn.primary:hover {
+  background: #0448e0;
+  border-color: #0448e0;
+  color: #fff;
+}
+
+#dts_bsu_mask .dts-btn.hidden {
+  display: none;
+}
+
+#dts_bsu_mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483018;
+  background: rgba(8, 11, 20, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #1f2329;
+  animation: dts-fade-in 0.16s ease-out;
+}
+
+#dts_bsu_mask .dts-bsu {
+  width: 560px;
+  max-width: calc(100vw - 40px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.24);
+  overflow: hidden;
+}
+
+#dts_bsu_mask .dts-bsu-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eef1f6;
+}
+
+#dts_bsu_mask .dts-bsu-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#dts_bsu_mask .dts-bsu-close {
+  cursor: pointer;
+  color: #8b93a1;
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+#dts_bsu_mask .dts-bsu-close:hover {
+  color: #1f2329;
+}
+
+#dts_bsu_mask .dts-bsu-bd {
+  padding: 12px 16px 4px;
+  overflow-y: auto;
+}
+
+#dts_bsu_mask .bsu-tip {
+  background: #fff8e8;
+  border: 1px solid #ffe2ab;
+  color: #b8791b;
+  border-radius: 6px;
+  padding: 8px 10px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+#dts_bsu_mask .bsu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+#dts_bsu_mask .bsu-k {
+  width: 68px;
+  flex: 0 0 68px;
+  color: #4e5969;
+}
+
+#dts_bsu_mask .bsu-v {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: #1f2329;
+}
+
+#dts_bsu_mask .bsu-v b {
+  color: var(--dts-primary, #0551fd);
+  padding: 0 2px;
+}
+
+#dts_bsu_mask .bsu-num {
+  width: 54px;
+  height: 26px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+#dts_bsu_mask .bsu-num:focus {
+  border-color: var(--dts-primary, #0551fd);
+}
+
+#dts_bsu_mask .bsu-ck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #1f2329;
+}
+
+#dts_bsu_mask .bsu-ck input {
+  accent-color: var(--dts-primary, #0551fd);
+  margin: 0;
+}
+
+#dts_bsu_mask .bsu-inline {
+  margin-left: 6px;
+  color: #4e5969;
+}
+
+#dts_bsu_mask .bsu-sel {
+  height: 28px;
+  min-width: 150px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 0 6px;
+  outline: none;
+  background: #fff;
+  color: #1f2329;
+}
+
+#dts_bsu_mask .bsu-switch {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 9px;
+  background: #dcdfe6;
+  cursor: pointer;
+  transition: background 0.18s;
+  display: inline-block;
+}
+
+#dts_bsu_mask .bsu-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.18s;
+}
+
+#dts_bsu_mask .bsu-switch.on {
+  background: var(--dts-primary, #0551fd);
+}
+
+#dts_bsu_mask .bsu-switch.on i {
+  left: 18px;
+}
+
+#dts_bsu_mask .bsu-rd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+#dts_bsu_mask .bsu-rd input {
+  accent-color: var(--dts-primary, #0551fd);
+  margin: 0;
+}
+
+#dts_bsu_mask .dts-bsu-ft {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+
+#dts_bsu_mask .dts-btn {
+  min-width: 108px;
+  justify-content: center;
+}
+
+/* 预览数据弹层 */
+#dts_bsu_prev {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483019;
+  background: rgba(8, 11, 20, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#dts_bsu_prev .bsu-prev {
+  width: 720px;
+  max-width: calc(100vw - 60px);
+  max-height: 82vh;
+  background: #fff;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 12px;
+}
+
+#dts_bsu_prev .bsu-prev-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #eef1f6;
+  color: #4e5969;
+}
+
+#dts_bsu_prev .bsu-prev-hd b {
+  color: var(--dts-primary, #0551fd);
+}
+
+#dts_bsu_prev .bsu-prev-close {
+  cursor: pointer;
+  color: #8b93a1;
+}
+
+#dts_bsu_prev .bsu-prev-bd {
+  overflow-y: auto;
+  padding: 6px 14px 14px;
+}
+
+#dts_bsu_prev .bsu-prev-item {
+  padding: 8px 0;
+  border-bottom: 1px dashed #eef1f6;
+}
+
+#dts_bsu_prev .bp-meta {
+  color: #8b93a1;
+  margin-bottom: 3px;
+}
+
+#dts_bsu_prev .bp-meta b {
+  color: #1f2329;
+}
+
+#dts_bsu_prev .bp-txt {
+  color: #1f2329;
+  line-height: 1.6;
+  margin-bottom: 5px;
+}
+
+#dts_bsu_prev .bp-pics {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+#dts_bsu_prev .bp-pics img {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #eef1f6;
+}
+
+#dts_bsu_prev .bp-vtag {
+  font-size: 11px;
+  color: #fff;
+  background: #7c4dff;
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+/* ================= 评价分析 ================= */
+#dts_ana_mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483017;
+  background: rgba(8, 11, 20, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #1f2329;
+  animation: dts-fade-in 0.16s ease-out;
+}
+
+#dts_ana_mask .dts-ana {
+  width: 760px;
+  max-width: calc(100vw - 60px);
+  max-height: 86vh;
+  background: #fff;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.24);
+}
+
+#dts_ana_mask .dts-ana-hd {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eef1f6;
+}
+
+#dts_ana_mask .dts-ana-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#dts_ana_mask .dts-ana-sub {
+  color: #8b93a1;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#dts_ana_mask .dts-ana-close {
+  cursor: pointer;
+  color: #8b93a1;
+  font-size: 15px;
+}
+
+#dts_ana_mask .dts-ana-bd {
+  padding: 14px 16px 18px;
+  overflow-y: auto;
+}
+
+#dts_ana_mask .ana-loading {
+  padding: 40px 0;
+  text-align: center;
+  color: #8b93a1;
+}
+
+#dts_ana_mask .ana-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+#dts_ana_mask .ana-card {
+  border: 1px solid #eef1f6;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fafbfe;
+}
+
+#dts_ana_mask .ana-card b {
+  display: block;
+  font-size: 18px;
+  color: var(--dts-primary, #0551fd);
+  line-height: 1.3;
+}
+
+#dts_ana_mask .ana-card span {
+  color: #8b93a1;
+  font-size: 11px;
+}
+
+#dts_ana_mask .ana-sec {
+  margin-bottom: 14px;
+}
+
+#dts_ana_mask .ana-sec-hd {
+  font-weight: 600;
+  color: #1f2329;
+  margin-bottom: 8px;
+  padding-left: 7px;
+  border-left: 3px solid var(--dts-primary, #0551fd);
+  line-height: 1.2;
+}
+
+#dts_ana_mask .ana-dist {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f2f3f5;
+}
+
+#dts_ana_mask .ana-dist span {
+  display: block;
+  height: 100%;
+}
+
+#dts_ana_mask .dgood {
+  background: #23a55a;
+}
+
+#dts_ana_mask .dmid {
+  background: #f0a020;
+}
+
+#dts_ana_mask .dbad {
+  background: #e64545;
+}
+
+#dts_ana_mask .ana-legend {
+  display: flex;
+  gap: 16px;
+  margin-top: 7px;
+  color: #4e5969;
+}
+
+#dts_ana_mask .ana-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+
+#dts_ana_mask .ana-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+#dts_ana_mask .ana-bar-l {
+  width: 190px;
+  flex: 0 0 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #4e5969;
+}
+
+#dts_ana_mask .ana-bar-t {
+  flex: 1;
+  height: 10px;
+  background: #f2f3f5;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+#dts_ana_mask .ana-bar-t i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #0551fd, #3b82f6);
+}
+
+#dts_ana_mask .ana-bar-n {
+  width: 42px;
+  text-align: right;
+  color: #1f2329;
+}
+
+#dts_ana_mask .ana-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#dts_ana_mask .ana-tag {
+  border: 1px solid #e3e8f2;
+  border-radius: 12px;
+  padding: 2px 9px;
+  color: #4e5969;
+  background: #fafbfe;
+}
+
+#dts_ana_mask .ana-tag b {
+  color: var(--dts-primary, #0551fd);
+  margin-left: 3px;
+}
+
+#dts_ana_mask .ana-tag.hot {
+  border-color: #cddffd;
+  background: #f2f7ff;
+  color: #0551fd;
+}
+
+#dts_ana_mask .ana-bad {
+  border: 1px solid #f6e0e0;
+  background: #fffafa;
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+}
+
+#dts_ana_mask .ab-meta {
+  color: #8b93a1;
+  margin-bottom: 3px;
+}
+
+#dts_ana_mask .ab-meta b {
+  color: #1f2329;
+}
+
+#dts_ana_mask .ab-txt {
+  line-height: 1.6;
+}
+
+#dts_ana_mask .dother { background: #c9cdd4; }
+/* ==========================================================================
+   v1.13：弹窗按钮 / 控件重做（taste-skill 规范，token 见 source/tokens.css）
+   ========================================================================== */
+#dts_bsu_mask .dts-btn,
+#dts_bsu_prev .dts-btn,
+#dts_ana_mask .dts-btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--sp-r-btn);
+  border: 1px solid var(--sp-line-strong);
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  font: 500 12px/1 var(--sp-font);
+  box-shadow: none;
+  transition: background-color var(--sp-dur) var(--sp-ease),
+    border-color var(--sp-dur) var(--sp-ease), color var(--sp-dur) var(--sp-ease);
+}
+
+#dts_bsu_mask .dts-btn:hover,
+#dts_bsu_prev .dts-btn:hover,
+#dts_ana_mask .dts-btn:hover {
+  background: color-mix(in oklab, var(--sp-bg) 94%, var(--sp-ink));
+  border-color: color-mix(in oklab, var(--sp-ink) 35%, transparent);
+  color: var(--sp-ink);
+}
+
+#dts_bsu_mask .dts-btn.primary,
+#dts_bsu_prev .dts-btn.primary,
+#dts_ana_mask .dts-btn.primary {
+  background: var(--sp-action);
+  border-color: var(--sp-action);
+  color: var(--sp-action-ink);
+  box-shadow: none;
+}
+
+#dts_bsu_mask .dts-btn.primary:hover,
+#dts_bsu_prev .dts-btn.primary:hover,
+#dts_ana_mask .dts-btn.primary:hover {
+  background: color-mix(in oklab, var(--sp-action) 86%, var(--sp-ink));
+  border-color: color-mix(in oklab, var(--sp-action) 86%, var(--sp-ink));
+  color: var(--sp-action-ink);
+}
+
+#dts_bsu_mask .dts-btn:active,
+#dts_bsu_prev .dts-btn:active,
+#dts_ana_mask .dts-btn:active { transform: translateY(1px) scale(0.985); }
+
+#dts_bsu_mask .dts-btn:focus-visible,
+#dts_bsu_prev .dts-btn:focus-visible,
+#dts_ana_mask .dts-btn:focus-visible { outline: 2px solid var(--sp-action); outline-offset: 2px; }
+
+#dts_bsu_mask .bsu-num,
+#dts_bsu_mask .bsu-sel {
+  height: 28px;
+  border: 1px solid var(--sp-line-strong);
+  border-radius: var(--sp-r-sm);
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  font: 400 12px/1 var(--sp-font);
+  transition: border-color var(--sp-dur) var(--sp-ease), box-shadow var(--sp-dur) var(--sp-ease);
+}
+
+#dts_bsu_mask .bsu-num:focus,
+#dts_bsu_mask .bsu-sel:focus {
+  outline: none;
+  border-color: var(--sp-action);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sp-action) 16%, transparent);
+}
+
+#dts_bsu_mask .bsu-switch {
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sp-ink) 18%, transparent);
+  transition: background-color var(--sp-dur) var(--sp-ease);
+}
+
+#dts_bsu_mask .bsu-switch i {
+  width: 16px;
+  height: 16px;
+  top: 2px;
+  left: 2px;
+  transition: left var(--sp-dur) var(--sp-ease);
+}
+
+#dts_bsu_mask .bsu-switch.on { background: var(--sp-action); }
+#dts_bsu_mask .bsu-switch.on i { left: 16px; }
+
+#dts_bsu_mask .bsu-ck input,
+#dts_bsu_mask .bsu-rd input {
+  accent-color: var(--sp-action);
+}
+/* ================= 店铺档案 / 店铺榜单（v1.16.0） ================= */
+#dts_shopcard_mask,
+#dts_shoprank_mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483016;
+  background: rgb(10 14 22 / 0.46);
+  backdrop-filter: blur(1.5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* ---- 店铺档案 ---- */
+#dts_shopcard_mask .dts-sc {
+  width: 520px;
+  max-height: 84vh;
+  background: var(--sp-surface, #fff);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgb(8 12 22 / 0.28);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: dts-pop 0.18s var(--sp-ease, cubic-bezier(.2, .8, .2, 1));
+}
+
+@keyframes dts-pop {
+  from { opacity: 0; transform: scale(0.97) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+#dts_shopcard_mask .dts-sc-hd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--sp-line, #e6e8ef);
+}
+
+#dts_shopcard_mask .dts-sc-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #7c5cff, #38bdf8);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+#dts_shopcard_mask .dts-sc-logo img { width: 100%; height: 100%; object-fit: cover; }
+
+#dts_shopcard_mask .dts-sc-id { flex: 1; min-width: 0; }
+#dts_shopcard_mask .dts-sc-name { font-size: 15px; font-weight: 600; color: var(--sp-ink, #0f1115); }
+#dts_shopcard_mask .dts-sc-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--sp-muted, #6b7280);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#dts_shopcard_mask .dts-sc-meta b { color: var(--sp-action, #0551fd); font-size: 13px; }
+#dts_shopcard_mask .dts-sc-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #fff1f0;
+  color: #e23a3a;
+  font-size: 11px;
+  border: 1px solid #ffd9d6;
+}
+
+#dts_shopcard_mask .dts-sc-close,
+#dts_shoprank_mask .dts-sr-close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: #9aa1ad;
+  font-size: 15px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+#dts_shopcard_mask .dts-sc-close:hover,
+#dts_shoprank_mask .dts-sr-close:hover { background: #f2f4f8; color: #4b5563; }
+
+#dts_shopcard_mask .dts-sc-sec { padding: 14px 18px; border-bottom: 1px solid #f1f3f7; }
+#dts_shopcard_mask .dts-sc-sec h4 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sp-muted, #6b7280);
+}
+
+#dts_shopcard_mask .dts-sc-overall { display: flex; align-items: center; gap: 10px; }
+#dts_shopcard_mask .dts-sc-stars { display: inline-flex; gap: 2px; }
+#dts_shopcard_mask .dts-sc-stars i { font-style: normal; font-size: 17px; color: #e3e6ec; }
+#dts_shopcard_mask .dts-sc-stars i.on { color: #f5222d; }
+#dts_shopcard_mask .dts-sc-overall b { font-size: 20px; color: #f5222d; }
+
+#dts_shopcard_mask .dts-sc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#dts_shopcard_mask .dts-sc-item {
+  background: #f6f7fb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#dts_shopcard_mask .dts-sc-item span { font-size: 12px; color: var(--sp-muted, #6b7280); }
+#dts_shopcard_mask .dts-sc-item b { font-size: 18px; color: #f5222d; font-variant-numeric: tabular-nums; }
+
+#dts_shopcard_mask .dts-sc-labels { display: flex; flex-wrap: wrap; gap: 8px; }
+#dts_shopcard_mask .dts-sc-labels span {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #ffd9b0;
+  background: #fffaf2;
+  color: #b45309;
+  font-size: 12px;
+}
+
+#dts_shopcard_mask .dts-sc-empty { font-size: 12px; color: #9aa1ad; }
+#dts_shopcard_mask .dts-sc-ft {
+  padding: 12px 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  background: #fafbfd;
+}
+
+/* ---- 店铺榜单 ---- */
+#dts_shoprank_mask .dts-sr {
+  width: min(1120px, 92vw);
+  height: min(720px, 84vh);
+  background: var(--sp-surface, #fff);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgb(8 12 22 / 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: dts-pop 0.18s var(--sp-ease, cubic-bezier(.2, .8, .2, 1));
+}
+
+#dts_shoprank_mask .dts-sr-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--sp-line, #e6e8ef);
+}
+#dts_shoprank_mask .dts-sr-title b { font-size: 15px; color: var(--sp-ink, #0f1115); }
+#dts_shoprank_mask .dts-sr-sub { margin-left: 8px; font-size: 12px; color: var(--sp-muted, #6b7280); }
+#dts_shoprank_mask .dts-sr-refresh {
+  margin-left: auto;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--sp-line, #e6e8ef);
+  background: #fff;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--sp-ink, #0f1115);
+  cursor: pointer;
+}
+#dts_shoprank_mask .dts-sr-refresh:hover { border-color: var(--sp-action, #0551fd); color: var(--sp-action, #0551fd); }
+
+#dts_shoprank_mask .dts-sr-tabs { display: flex; gap: 4px; padding: 8px 16px 0; border-bottom: 1px solid #f1f3f7; }
+#dts_shoprank_mask .dts-sr-tab {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--sp-muted, #6b7280);
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+#dts_shoprank_mask .dts-sr-tab.on { color: var(--sp-action, #0551fd); border-bottom-color: var(--sp-action, #0551fd); font-weight: 600; }
+
+#dts_shoprank_mask .dts-sr-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 12px; }
+#dts_shoprank_mask .dts-sr-loading,
+#dts_shoprank_mask .dts-sr-empty {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--sp-muted, #6b7280);
+  line-height: 1.8;
+}
+#dts_shoprank_mask .dts-sr-empty span { font-size: 12px; color: #9aa1ad; }
+
+#dts_shoprank_mask .dts-sr-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+#dts_shoprank_mask .dts-sr-table th {
+  position: sticky;
+  top: 0;
+  background: #f7f9fc;
+  color: var(--sp-muted, #6b7280);
+  font-weight: 600;
+  text-align: left;
+  padding: 9px 10px;
+  z-index: 1;
+}
+#dts_shoprank_mask .dts-sr-table td { padding: 9px 10px; border-bottom: 1px solid #f4f6fa; vertical-align: middle; }
+#dts_shoprank_mask .dts-sr-table tbody tr:hover { background: #f8fbff; }
+#dts_shoprank_mask .c-rank { width: 52px; color: #9aa1ad; }
+#dts_shoprank_mask .c-price { width: 88px; color: var(--sp-action, #0551fd); font-weight: 600; }
+#dts_shoprank_mask .c-num { width: 76px; font-variant-numeric: tabular-nums; }
+#dts_shoprank_mask .c-act { width: 64px; text-align: right; }
+#dts_shoprank_mask .c-act a { color: var(--sp-action, #0551fd); text-decoration: none; }
+
+#dts_shoprank_mask .dts-sr-good { display: flex; align-items: center; gap: 10px; }
+#dts_shoprank_mask .dts-sr-good img,
+#dts_shoprank_mask .dts-sr-noimg {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #f2f4f8;
+  flex: 0 0 auto;
+}
+#dts_shoprank_mask .dts-sr-goodinfo { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#dts_shoprank_mask .dts-sr-goodinfo a {
+  color: var(--sp-ink, #0f1115);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 520px;
+}
+#dts_shoprank_mask .dts-sr-goodinfo a:hover { color: var(--sp-action, #0551fd); }
+#dts_shoprank_mask .dts-sr-id { font-size: 11px; color: #9aa1ad; }
+
+#dts_shoprank_mask .dts-sr-tip { padding: 10px 2px 0; font-size: 11.5px; color: #9aa1ad; }
+#dts_shoprank_mask .dts-sr-ft {
+  padding: 10px 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid #f1f3f7;
+  background: #fafbfd;
+}

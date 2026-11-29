@@ -1,0 +1,13 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 8000 },
+  {
+    "eval": "JSON.stringify({libMtop: typeof (window.lib&&window.lib.mtop), mtop: typeof window.mtop, keys:(window.lib?Object.keys(window.lib):[]).slice(0,20), hasRequest: !!(window.lib&&window.lib.mtop&&window.lib.mtop.request)})"
+  },
+  {
+    "eval": "JSON.stringify({detail: typeof window.__DETAIL_VERSION__, v: window.__DETAIL_VERSION__, newDetailEnv: typeof window.NEW_DETAIL_ENV, fdc: typeof window.FRONTEND_DATA_CONFIG})"
+  },
+  {
+    "eval": "(()=>{const c=window.__ICE_APP_CONTEXT__;const res=c&&c.loaderData&&c.loaderData.home&&c.loaderData.home.data&&c.loaderData.home.data.res;if(!res)return 'no res';return JSON.stringify({keys:Object.keys(res).slice(0,40), useWirelessDesc:res.useWirelessDesc, itemId:res.item&&res.item.itemId, hasItem:!!res.item})})()"
+  }
+]

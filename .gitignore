@@ -1,0 +1,20 @@
+# 依赖
+node_modules/
+
+# 调试与本地运行产物
+.test-profile/
+.edge-real/
+.edge-data/
+.check/
+_metadata/
+dist-*/
+*.zip
+
+# 截图与临时脚本
+shot-*.png
+_*.mjs
+_*.js
+
+# 系统
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 13000 },
+  { "eval": "JSON.stringify({tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' '))})" },
+  { "eval": "document.querySelector('#dts_item [data-act=\"download-all\"]').click(); 'clicked'" },
+  { "wait": 50000 },
+  {
+    "eval": "JSON.stringify({stage:(document.querySelector('#dts_dialog_mask .dts-stage')||{}).innerText, ok:document.querySelectorAll('#dts_dialog_mask .dts-task-list li.done').length, fail:document.querySelectorAll('#dts_dialog_mask .dts-task-list li.failed').length, failNames:[...document.querySelectorAll('#dts_dialog_mask .dts-task-list li.failed .nm')].slice(0,4).map(e=>e.innerText)})"
+  },
+  { "shot": "shot-real-tb-all" }
+]

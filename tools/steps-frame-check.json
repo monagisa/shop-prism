@@ -1,0 +1,5 @@
+[
+  { "eval": "document.querySelector('#dts_rates_mask iframe') ? 'ok' : 'no frame'" },
+  { "eval": "(()=>{const f=document.querySelector('#dts_rates_mask .dts-rt-frame'); return f? f.getAttribute('src'):'none'})()" },
+  { "wait": 1000 }
+]

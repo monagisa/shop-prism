@@ -1,0 +1,5 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 14000 },
+  { "eval": "JSON.stringify({tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' ')), cells:document.querySelectorAll('#dts_item .cell').length})" }
+]

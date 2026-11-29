@@ -1,0 +1,7 @@
+[
+  { "wait": 600 },
+  {
+    "eval": "(()=>{const e=document.querySelector('#dts_ana_mask .dts-ana'); const r=e.getBoundingClientRect(); return JSON.stringify({x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.width),h:Math.round(r.height)})})()"
+  },
+  { "shot": "shot-ana-clip", "clip": { "x": 400, "y": 80, "width": 780, "height": 760 } }
+]

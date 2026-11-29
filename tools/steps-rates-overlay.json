@@ -1,0 +1,9 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-tool=\"rate-analysis\"]'); if(!b) return 'no tool'; b.click(); return 'clicked'})()" },
+  { "wait": 3000 },
+  { "eval": "JSON.stringify({mask:!!document.getElementById('dts_rates_mask'), box:(document.querySelector('#dts_rates_mask .dts-rt-box')||{}).getBoundingClientRect, w:(document.querySelector('#dts_rates_mask .dts-rt-box')||{getBoundingClientRect:()=>({width:0,height:0})}).getBoundingClientRect().width})" },
+  { "wait": 30000 },
+  { "shot": "shot-rates-overlay" }
+]

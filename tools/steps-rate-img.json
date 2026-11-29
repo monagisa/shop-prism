@@ -1,0 +1,12 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-open=\"rates\"]'); if(b) b.click(); return 'ok'})()" },
+  { "wait": 7000 },
+  {
+    "eval": "(()=>{const im=document.querySelector('#dts_rate_mask img.rp'); if(!im) return 'no img'; return JSON.stringify({src:im.src,complete:im.complete,nw:im.naturalWidth,nh:im.naturalHeight,box:im.getBoundingClientRect().width,meta:[...document.querySelectorAll('meta[http-equiv]')].map(m=>m.httpEquiv+':'+m.content.slice(0,80))})})()"
+  },
+  {
+    "eval": "(()=>new Promise(res=>{const u=document.querySelector('#dts_rate_mask img.rp').src;const t=new Image();t.onload=()=>res('ok '+t.naturalWidth);t.onerror=()=>res('err');t.src=u;setTimeout(()=>res('timeout'),8000)}))()"
+  }
+]

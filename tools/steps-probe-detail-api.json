@@ -1,0 +1,7 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 8000 },
+  {
+    "eval": "(async()=>{const out={};const tryApi=async(name,api,v,data)=>{try{const r=await window.lib.mtop.request({api,v,data,type:'originaljson',dataType:'json'});out[name]={ret:r.ret&&r.ret[0],keys:r.data?Object.keys(r.data).slice(0,25):null,sample:r.data?JSON.stringify(r.data).slice(0,300):null};}catch(e){out[name]='ERR '+e.message;}};await tryApi('getdetail','mtop.taobao.detail.getdetail','6.0',{itemNumId:'1068511548637'});await tryApi('getdetail2','mtop.taobao.pcdetail.data.get','1.0',{itemId:'1068511548637'});return JSON.stringify(out)})()"
+  }
+]

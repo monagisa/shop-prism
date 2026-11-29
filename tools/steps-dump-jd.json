@@ -1,0 +1,10 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 9000 },
+  { "eval": "document.querySelector('#dts_item .info-grid').innerText" },
+  { "eval": "JSON.stringify({extra:window.__dts_last_extra||null, rows:document.querySelectorAll('#dts_item .cell').length, tabs:[...document.querySelectorAll('#dts_item .tab')].map(t=>t.innerText.replace(/\\n/g,' '))})" },
+  {
+    "eval": "(()=>{const g=s=>((document.querySelector(s)||{}).innerText||'').slice(0,60);return JSON.stringify({crumb:g('#crumb-wrap'),crumbN:document.querySelectorAll('#crumb-wrap .item').length,skuGroups:document.querySelectorAll('.specification-group,[class*=\"specification-group\"]').length,sold:g('.price-promo'),comment:g('#comment-count'),percent:g('.comment-percent'),shop:g('.top-shop-info'),title:g('h1')})})()"
+  },
+  { "shot": "shot-jd-extra" }
+]

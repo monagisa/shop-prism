@@ -1,0 +1,8 @@
+[
+  { "wait": 5000 },
+  { "eval": "JSON.stringify({panel:!!document.getElementById('dts_item'), btns:[...document.querySelectorAll('#dts_item [data-act]')].map(b=>b.dataset.act)})" },
+  { "eval": "document.querySelector('#dts_item [data-act=\"download-all\"]').click(); 'clicked'" },
+  { "wait": 4500 },
+  { "shot": "shot-modal" },
+  { "eval": "JSON.stringify({mask:!!document.getElementById('dts_dialog_mask'), stage:(document.querySelector('#dts_dialog_mask .dts-stage')||{}).textContent, rows:[...document.querySelectorAll('#dts_dialog_mask .dts-task-list li')].map(li=>li.className+':'+li.querySelector('.st').textContent)})" }
+]

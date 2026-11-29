@@ -1,0 +1,11 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 9000 },
+  { "eval": "document.querySelector('#dts_item .info-grid').innerText" },
+  {
+    "eval": "(()=>{const r=window.__ICE_APP_CONTEXT__.loaderData.home.data.res;const sb=r.skuBase||{};return JSON.stringify({props:(sb.props||[]).map(p=>({name:p.name,n:(p.values||[]).length,v0:(p.values||[])[0]})),skus:(sb.skus||[]).length,sku0:(sb.skus||[])[0]})})()"
+  },
+  {
+    "eval": "(()=>{const r=window.__ICE_APP_CONTEXT__.loaderData.home.data.res;const s=r.seller||{};const c=r.componentsVO||{};return JSON.stringify({sellerNick:s.sellerNick,shopName:s.shopName,pcShopUrl:s.pcShopUrl,rateTotal:(c.rateVO||{}).totalCount,favRate:(c.rateVO||{}).favorableRate,starNum:(c.storeCardVO||{}).starNum,price:(c.priceVO||{}).price})})()"
+  }
+]

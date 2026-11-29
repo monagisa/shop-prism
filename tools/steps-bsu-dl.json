@@ -1,0 +1,14 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-tool=\"dl-buyer\"]'); if(!b) return 'no btn'; b.click(); return 'clicked'})()" },
+  { "wait": 8000 },
+  {
+    "eval": "(()=>{const t=document.querySelector('#dts_bsu_mask [data-set=\"toPage\"]'); t.value='1'; t.dispatchEvent(new Event('change')); const b=document.querySelector('#dts_bsu_mask [data-act=\"start\"]'); b.click(); return 'started'})()"
+  },
+  { "wait": 90000 },
+  {
+    "eval": "JSON.stringify({dl:!!document.getElementById('dts_dialog_mask'), stage:(document.querySelector('#dts_dialog_mask .dts-stage')||{}).innerText, sum:(document.querySelector('#dts_dialog_mask .dts-task-summary')||{}).innerText, files:document.querySelectorAll('#dts_dialog_mask .dts-task-list li').length})"
+  },
+  { "shot": "shot-bsu-download" }
+]

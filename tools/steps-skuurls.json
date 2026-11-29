@@ -1,0 +1,7 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 13000 },
+  { "eval": "document.querySelector('#dts_item .tab[data-group=\"sku\"]').click(); 'sku tab'" },
+  { "wait": 800 },
+  { "eval": "JSON.stringify([...document.querySelectorAll('#dts_item .cell')].map(c=>c.getAttribute('data-url')).slice(0,12))" }
+]

@@ -1,0 +1,12 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-open=\"rates\"]'); if(b) b.click(); return 'ok'})()" },
+  { "wait": 6000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_rate_mask [data-act=\"buyer-show\"]'); if(!b) return 'no btn'; b.click(); return 'clicked buyer-show'})()" },
+  { "wait": 45000 },
+  {
+    "eval": "JSON.stringify({stage:(document.querySelector('#dts_dialog_mask .dts-stage')||{}).innerText, summary:(document.querySelector('#dts_dialog_mask .dts-task-summary')||{}).innerText, files:document.querySelectorAll('#dts_dialog_mask .dts-task-list li').length, rateTip:(document.querySelector('#dts_rate_mask .dts-rate-tip')||{}).innerText})"
+  },
+  { "shot": "shot-buyer-show" }
+]

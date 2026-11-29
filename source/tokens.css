@@ -1,0 +1,269 @@
+/* ==========================================================================
+   ShopPrism · 设计令牌 + 按钮体系
+   取自 taste-skill（design-taste-frontend 2.5）的按钮规范：
+   - 一个高度变量（--sp-btn-h / --sp-btn-h-sm），一个圆角变量（--sp-r-btn）
+   - primary = 实心 action 色，hover 往 ink 混 14%（color-mix in oklab）
+   - secondary = 页面底色 + 可见描边，hover 底色往 ink 混 6%、描边加深
+   - 按下 1px 下沉 + 0.985 缩放，键盘聚焦 2px action 外发光圈
+   - 全部过渡走一条 ease-out（.2 .8 .2 1）+ 180ms
+   颜色只在这里定义，其它样式表都读变量，改一处全站生效。
+   ========================================================================== */
+:root {
+  --sp-bg: #ffffff;
+  --sp-surface: #f6f7f9;
+  --sp-surface-2: #eef0f4;
+  --sp-ink: #0f1115;
+  --sp-muted: #6b7280;
+  --sp-line: color-mix(in oklab, var(--sp-ink) 12%, transparent);
+  --sp-line-strong: color-mix(in oklab, var(--sp-ink) 22%, transparent);
+
+  --sp-accent: #0551fd;
+  --sp-action: #0551fd;
+  --sp-action-ink: #ffffff;
+  --sp-danger: #e5484d;
+  --sp-good: #16a34a;
+  --sp-mid: #f5a524;
+  --sp-bad: #ef4444;
+
+  --sp-r-sm: 6px;
+  --sp-r-btn: 8px;
+  --sp-r-lg: 12px;
+
+  --sp-btn-h: 32px;
+  --sp-btn-h-sm: 28px;
+
+  --sp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sp-dur: 180ms;
+
+  --sp-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px -4px rgb(0 0 0 / 0.12);
+  --sp-shadow-lg: 0 0 0 1px var(--sp-line), 0 2px 4px rgb(0 0 0 / 0.06),
+    0 12px 32px -12px rgb(0 0 0 / 0.28);
+
+  --sp-font: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, Arial, sans-serif;
+  --sp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ---------------------------------------------------------------- 按钮 */
+.sp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--sp-btn-h);
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--sp-r-btn);
+  font: 500 13px/1 var(--sp-font);
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--sp-ink);
+  background: transparent;
+  transition: background-color var(--sp-dur) var(--sp-ease),
+    color var(--sp-dur) var(--sp-ease), border-color var(--sp-dur) var(--sp-ease),
+    box-shadow var(--sp-dur) var(--sp-ease), transform var(--sp-dur) var(--sp-ease);
+}
+
+.sp-btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+.sp-btn:focus-visible {
+  outline: 2px solid var(--sp-action);
+  outline-offset: 2px;
+}
+
+.sp-btn:disabled,
+.sp-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+  box-shadow: none;
+}
+
+.sp-btn--primary {
+  background: var(--sp-action);
+  color: var(--sp-action-ink);
+}
+
+.sp-btn--primary:hover {
+  background: color-mix(in oklab, var(--sp-action) 86%, var(--sp-ink));
+}
+
+.sp-btn--secondary {
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  border-color: var(--sp-line-strong);
+}
+
+.sp-btn--secondary:hover {
+  background: color-mix(in oklab, var(--sp-bg) 94%, var(--sp-ink));
+  border-color: color-mix(in oklab, var(--sp-ink) 35%, transparent);
+}
+
+.sp-btn--ghost {
+  color: var(--sp-muted);
+}
+
+.sp-btn--ghost:hover {
+  background: color-mix(in oklab, var(--sp-ink) 6%, transparent);
+  color: var(--sp-ink);
+}
+
+.sp-btn--danger {
+  color: var(--sp-danger);
+  border-color: color-mix(in oklab, var(--sp-danger) 38%, transparent);
+}
+
+.sp-btn--danger:hover {
+  background: color-mix(in oklab, var(--sp-danger) 10%, transparent);
+  border-color: color-mix(in oklab, var(--sp-danger) 55%, transparent);
+}
+
+.sp-btn--sm {
+  height: var(--sp-btn-h-sm);
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- 分段控件 */
+.sp-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--sp-r-btn);
+  background: color-mix(in oklab, var(--sp-ink) 6%, var(--sp-bg));
+}
+
+.sp-seg > button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--sp-r-btn) - 3px);
+  background: transparent;
+  color: var(--sp-muted);
+  font: 500 12px/1 var(--sp-font);
+  cursor: pointer;
+  transition: background-color var(--sp-dur) var(--sp-ease),
+    color var(--sp-dur) var(--sp-ease), box-shadow var(--sp-dur) var(--sp-ease);
+}
+
+.sp-seg > button:hover {
+  color: var(--sp-ink);
+}
+
+.sp-seg > button.on {
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  box-shadow: var(--sp-shadow);
+}
+
+/* ---------------------------------------------------------------- 输入 */
+.sp-input,
+.sp-select {
+  height: var(--sp-btn-h);
+  padding: 0 10px;
+  border: 1px solid var(--sp-line-strong);
+  border-radius: var(--sp-r-sm);
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  font: 400 12px/1 var(--sp-font);
+  transition: border-color var(--sp-dur) var(--sp-ease),
+    box-shadow var(--sp-dur) var(--sp-ease);
+}
+
+.sp-input:focus,
+.sp-select:focus {
+  outline: none;
+  border-color: var(--sp-action);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sp-action) 16%, transparent);
+}
+
+/* ---------------------------------------------------------------- 角标 */
+.sp-badge {
+  display: none;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--sp-action);
+  color: #fff;
+  font: 600 10px/16px var(--sp-font);
+}
+
+.sp-badge.on {
+  display: inline-grid;
+}
+
+/* ---------------------------------------------------------------- 复选 */
+.sp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sp-check > i {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  border: 1px solid var(--sp-line-strong);
+  border-radius: 4px;
+  background: var(--sp-bg);
+  position: relative;
+  transition: background-color var(--sp-dur) var(--sp-ease),
+    border-color var(--sp-dur) var(--sp-ease);
+}
+
+.sp-check.on > i,
+.sp-check.on > .dlf-box {
+  background: var(--sp-action);
+  border-color: var(--sp-action);
+}
+
+.sp-check.on > i::after,
+.sp-check.on > .dlf-box::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+
+/* ---------------------------------------------------------------- 开关 */
+.sp-switch {
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sp-ink) 18%, transparent);
+  position: relative;
+  cursor: pointer;
+  transition: background-color var(--sp-dur) var(--sp-ease);
+  flex: 0 0 auto;
+}
+
+.sp-switch > i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: left var(--sp-dur) var(--sp-ease);
+}
+
+.sp-switch.on {
+  background: var(--sp-action);
+}
+
+.sp-switch.on > i {
+  left: 16px;
+}

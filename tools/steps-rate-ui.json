@@ -1,0 +1,8 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-open=\"rates\"]'); if(!b) return 'no rates row'; b.click(); return 'clicked'})()" },
+  { "wait": 6000 },
+  { "eval": "JSON.stringify({mask:!!document.getElementById('dts_rate_mask'), stat:(document.querySelector('#dts_rate_mask .dts-rate-stat')||{}).innerText, items:document.querySelectorAll('#dts_rate_mask .dts-rate-item').length, tip:(document.querySelector('#dts_rate_mask .dts-rate-tip')||{}).innerText})" },
+  { "shot": "shot-rates" }
+]

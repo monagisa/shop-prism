@@ -1,0 +1,10 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 9000 },
+  {
+    "eval": "(()=>{const us=performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/containerfacade\\.singleview/i.test(u)); if(!us.length) return 'none'; const u=us[us.length-1]; const q=u.split('?')[1]||''; const p=new URLSearchParams(q); const out={api:p.get('api'),v:p.get('v'),type:p.get('type'),data:p.get('data'),sign:p.get('sign')}; return JSON.stringify(out)})()"
+  },
+  {
+    "eval": "(()=>{const us=performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/containerfacade\\.singleview/i.test(u)); return JSON.stringify(us.map(u=>{const p=new URLSearchParams(u.split('?')[1]||'');return {data:p.get('data')}}).slice(0,6))})()"
+  }
+]

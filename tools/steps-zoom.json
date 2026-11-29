@@ -1,0 +1,5 @@
+[
+  { "eval": "window.scrollTo(0,0); 'top'" },
+  { "wait": 500 },
+  { "shot": "shot-panel-zoom", "clip": { "x": 1060, "y": 105, "width": 345, "height": 610, "scale": 2 } }
+]

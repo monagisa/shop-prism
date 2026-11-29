@@ -1,0 +1,5 @@
+[
+  { "wait": 8000 },
+  { "eval": "JSON.stringify({loaded: (document.querySelector('#loaded')||{}).textContent, next: (document.querySelector('[data-act=\"load-next\"]')||{}).textContent, auto: (document.querySelector('[data-act=\"auto-toggle\"]')||{}).textContent, from: (document.querySelector('#auto-from')||{}).value, to: (document.querySelector('#auto-to')||{}).value, speed: (document.querySelector('#load-speed')||{}).value})" },
+  { "shot": "shot-pager", "clip": { "x": 0, "y": 852, "width": 1576, "height": 56, "scale": 2 } }
+]

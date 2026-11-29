@@ -1,0 +1,13 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 6500 },
+  { "eval": "document.querySelector('#dts_item [data-group=\"desc\"]').click(); 'clicked-desc-tab'" },
+  { "wait": 12000 },
+  { "eval": "JSON.stringify({tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' '))})" },
+  { "eval": "document.querySelector('#dts_item [data-act=\"download-sel\"]').click(); 'download-sel clicked'" },
+  { "wait": 20000 },
+  {
+    "eval": "JSON.stringify({modal:!!document.getElementById('dts_dialog_mask'), stage:(document.querySelector('#dts_dialog_mask .dts-stage')||{}).innerText, summary:(document.querySelector('#dts_dialog_mask .dts-task-summary')||{}).innerText, done:[...document.querySelectorAll('#dts_dialog_mask .dts-task-list li.done')].length, failed:[...document.querySelectorAll('#dts_dialog_mask .dts-task-list li.failed')].length, kinds:[...document.querySelectorAll('#dts_dialog_mask .dts-task-list li .nm')].slice(0,3).map(e=>e.innerText)})"
+  },
+  { "shot": "shot-real-jd-download" }
+]

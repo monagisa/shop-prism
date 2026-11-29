@@ -1,0 +1,7 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  {
+    "eval": "(async()=>{try{const r=await window.lib.mtop.request({api:'mtop.taobao.rate.detaillist.get',v:'6.0',type:'POST',data:{auctionNumId:'1068511548637',pageNo:1,pageSize:20,showTrueCount:false,expression:''}});const d=r.data;const it=d.rateList[0];return JSON.stringify({stat:{total:d.total,totalFuzzy:d.totalFuzzy,totalPage:d.totalPage,hasNext:d.hasNext,feedAllCount:d.feedAllCount,feedMediaCount:d.feedMediaCount,feedPicCount:d.feedPicCount,feedVideoCount:d.feedVideoCount},itemKeys:Object.keys(it),sample:{userNick:it.userNick,feedback:it.feedback,rateType:it.rateType,skuInfo:it.skuInfo,createTime:it.createTime,mediaList:it.mediaList?it.mediaList.length:null,picCount:it.feedPicList.length,thumb0:it.feedPicList[0].thumbnail}}).slice(0,2400)}catch(e){return 'ERR '+String(e&&e.message)}})()"
+  }
+]

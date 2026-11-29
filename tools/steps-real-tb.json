@@ -1,0 +1,8 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=601885128800" },
+  { "wait": 9000 },
+  {
+    "eval": "JSON.stringify({panel:!!document.getElementById('dts_item'), host:location.host, path:location.pathname, tabs:[...document.querySelectorAll('#dts_item .tab')].map(e=>e.innerText.replace(/\\n/g,' ')), info:[...document.querySelectorAll('#dts_item .ig-item')].map(e=>e.innerText.replace(/\\n/g,'=')), cells:document.querySelectorAll('#dts_item .cell').length, img0:(document.querySelector('#dts_item .cell img')||{}).src, docTitle:document.title.slice(0,60)})"
+  },
+  { "shot": "shot-real-tb" }
+]

@@ -1,0 +1,5 @@
+[
+  { "eval": "window.scrollTo(0,0); JSON.stringify(document.getElementById('dts_item').getBoundingClientRect())" },
+  { "wait": 400 },
+  { "shot": "shot-full" }
+]

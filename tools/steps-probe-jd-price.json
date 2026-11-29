@@ -1,0 +1,10 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 8000 },
+  {
+    "eval": "JSON.stringify({price:['.price','[class*=\"price\"]','.p-price','.summary-price','[class*=\"price-\"]'].map(s=>({s,n:document.querySelectorAll(s).length,t:((document.querySelector(s)||{}).innerText||'').replace(/\\n/g,'|').slice(0,40)})), shopLink:(()=>{const a=[...document.querySelectorAll('a')].find(x=>/mall\\.jd\\.com|shop\\.jd\\.com/.test(x.href||''));return a?a.href:''})(), comment:(()=>{const e=document.querySelector('#comment-count,.comment-count,[class*=\"comment\"]');return e?e.innerText.slice(0,30):''})(), percent:(()=>{const e=document.querySelector('.comment-percent,.percent-con,[class*=\"percent\"]');return e?e.innerText.slice(0,30):''})})"
+  },
+  {
+    "eval": "JSON.stringify({texts:[...document.querySelectorAll('div,span,a')].filter(e=>{const t=(e.innerText||'').trim();return /^¥\\s?\\d/.test(t)||/人付款|人已买|条评价|好评率|人收藏/.test(t)&&t.length<25}).slice(0,12).map(e=>({c:(e.className||'').toString().slice(0,40),t:e.innerText.trim().slice(0,30)}))})"
+  }
+]

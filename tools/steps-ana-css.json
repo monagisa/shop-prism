@@ -1,0 +1,9 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 11000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-tool=\"rate-analysis\"]'); if(!b) return 'no btn'; b.click(); return 'clicked'})()" },
+  { "wait": 22000 },
+  {
+    "eval": "(()=>{const q=(s)=>{const e=document.querySelector(s); if(!e) return null; const c=getComputedStyle(e); return {bg:c.backgroundColor,op:c.opacity,z:c.zIndex,pos:c.position,ov:c.overflow,h:Math.round(e.getBoundingClientRect().height),w:Math.round(e.getBoundingClientRect().width),t:Math.round(e.getBoundingClientRect().top)};}; return JSON.stringify({mask:q('#dts_ana_mask'), box:q('#dts_ana_mask .dts-ana'), bd:q('#dts_ana_mask .dts-ana-bd'), sec:q('#dts_ana_mask .ana-sec'), scroll:{bdScroll:document.querySelector('#dts_ana_mask .dts-ana-bd').scrollHeight, bdH:Math.round(document.querySelector('#dts_ana_mask .dts-ana-bd').getBoundingClientRect().height)}})})()"
+  }
+]

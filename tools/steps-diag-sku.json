@@ -1,0 +1,16 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=601885128800" },
+  { "wait": 8000 },
+  {
+    "eval": "JSON.stringify({skuUrls:[...document.querySelectorAll('#dts_item .tab')].length, failedTitles:[...document.querySelectorAll('#dts_dialog_mask .dts-task-list li.failed')].slice(0,3).map(e=>e.innerText)})"
+  },
+  {
+    "eval": "(()=>{const d=window.__dtsProDebug||null;return JSON.stringify({debug:!!d})})()"
+  },
+  {
+    "eval": "(()=>{const imgs=[...document.querySelectorAll('[class*=\"valueItemImg\"]')].slice(0,2).map(i=>i.src);return JSON.stringify(imgs)})()"
+  },
+  {
+    "eval": "fetch('https://gw.alicdn.com/bao/uploaded/i1/1638090977/O1CN0141UUHH1J5W5funhNL_!!1638090977.jpg', {credentials:'omit'}).then(r=>'direct fetch status='+r.status+' type='+r.type).catch(e=>'direct fetch err='+e.message)"
+  }
+]

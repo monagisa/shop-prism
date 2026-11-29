@@ -1,0 +1,18 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 7000 },
+  {
+    "eval": "JSON.stringify({shop:['.shopName','[class*=\"shopName\"]','.J-hove-wrap .name','#popbox .mt .shopName','.shop-name','[class*=\"ShopHeader\"]','.logo-wrap .shopName','.shopInfo .name','[class*=\"shopName--\"]'].map(s=>({s,n:document.querySelectorAll(s).length,t:(document.querySelector(s)||{}).innerText})), headText:document.querySelector('.shop-name')?1:0, title:['.sku-name','[class*=\"skuName\"]','.itemInfo-wrap .sku-name','h1'].map(s=>({s,n:document.querySelectorAll(s).length,t:((document.querySelector(s)||{}).innerText||'').slice(0,40)}))})"
+  },
+  {
+    "eval": "JSON.stringify([...document.querySelectorAll('div,span,a')].filter(e=>{const t=(e.innerText||'').trim();return t.length>2&&t.length<28&&/旗舰店|专卖店|专营店|官方旗舰/.test(t)}).slice(0,8).map(e=>({tag:e.tagName,cls:(e.className||'').toString().slice(0,50),t:e.innerText.trim()})))"
+  },
+  {
+    "eval": "(()=>{const t=[...document.querySelectorAll('a,div,li,span')].find(e=>/^商品详情$/.test((e.innerText||'').trim())); if(t){t.click(); return 'clicked 商品详情'} return 'not found'})()"
+  },
+  { "wait": 5000 },
+  {
+    "eval": "JSON.stringify({descSel:['#J-detail-content','.detail-content','.desc img','[class*=\"detail-content\"]','#detail .detail-content','[class*=\"p-detail\"]','.product-detail img','[class*=\"detailImg\"]'].map(s=>({s,n:document.querySelectorAll(s).length})), descImgs:[...document.querySelectorAll('.desc img, #J-detail-content img, [class*=\"detail\"] img')].slice(0,8).map(i=>(i.src||i.dataset.lazyload||'').slice(0,90))})"
+  },
+  { "shot": "shot-real-jd-desc" }
+]

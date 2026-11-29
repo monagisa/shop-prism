@@ -1,0 +1,17 @@
+[
+  { "nav": "https://detail.tmall.com/item.htm?id=1068511548637" },
+  { "wait": 8000 },
+  {
+    "eval": "JSON.stringify(performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/mtop|desc|h5api/i.test(u)).map(u=>u.slice(0,180)).slice(-25))"
+  },
+  {
+    "eval": "(()=>{const t=[...document.querySelectorAll('a,div,li,span,button')].find(e=>/^详情$|^商品详情$|^详情图片$/.test((e.innerText||'').trim())&&e.getBoundingClientRect().width>0); if(t){t.click(); return 'clicked: '+t.innerText.trim()} return 'no desc tab found'})()"
+  },
+  { "wait": 6000 },
+  {
+    "eval": "JSON.stringify(performance.getEntriesByType('resource').map(e=>e.name).filter(u=>/mtop|desc/i.test(u)).map(u=>u.slice(0,200)).slice(-20))"
+  },
+  {
+    "eval": "JSON.stringify({descNodes:['[class*=\"descV8\"]','[class*=\"descRoot\"]','[class*=\"Desc--\"]','[class*=\"detail-desc\"]','#description','[class*=\"desc\"] img'].map(s=>({s,n:document.querySelectorAll(s).length})), imgCount:document.querySelectorAll('img').length})"
+  }
+]

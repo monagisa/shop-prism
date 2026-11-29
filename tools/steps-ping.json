@@ -1,0 +1,5 @@
+[
+  { "wait": 5000 },
+  { "eval": "JSON.stringify({panel:!!document.getElementById('dts_item'), tabs:[...document.querySelectorAll('#dts_item .tab')].map(t=>t.querySelector('.tab-l').textContent+'='+t.querySelector('.tab-n').textContent), title:(document.querySelector('#dts_item .info-title')||{}).textContent, rows:[...document.querySelectorAll('#dts_item .ig-item')].map(r=>r.textContent.trim())})" },
+  { "shot": "shot-taobao", "clip": { "x": 1060, "y": 105, "width": 345, "height": 620, "scale": 2 } }
+]

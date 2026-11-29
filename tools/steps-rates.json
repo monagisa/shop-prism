@@ -1,0 +1,7 @@
+[
+  { "wait": 1500 },
+  {
+    "eval": "JSON.stringify({title:document.title.slice(0,60), rows:document.querySelectorAll('#rows tr').length, count:(document.querySelector('#row-count')||{}).textContent, loaded:(document.querySelector('#loaded')||{}).textContent, total:(document.querySelector('#total')||{}).textContent, tabs:[...document.querySelectorAll('.tab')].map(t=>t.textContent), toast:[...document.querySelectorAll('.toast')].map(t=>t.textContent)})"
+  },
+  { "shot": "shot-rates-page" }
+]

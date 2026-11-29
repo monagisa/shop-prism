@@ -1,0 +1,8 @@
+[
+  { "nav": "https://item.jd.com/100254674410.html" },
+  { "wait": 10000 },
+  { "eval": "(()=>{const b=document.querySelector('#dts_item [data-open=\"rates\"]'); if(!b) return 'no rates row'; b.click(); return 'clicked'})()" },
+  { "wait": 8000 },
+  { "eval": "JSON.stringify({mask:!!document.getElementById('dts_rate_mask'), stat:(document.querySelector('#dts_rate_mask .dts-rate-stat')||{}).innerText, items:document.querySelectorAll('#dts_rate_mask .dts-rate-item').length, tip:(document.querySelector('#dts_rate_mask .dts-rate-tip')||{}).innerText})" },
+  { "shot": "shot-rates-jd" }
+]
