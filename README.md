@@ -56,7 +56,6 @@
 
 ![](docs/screenshot-modal-progress.png)
 
-![](docs/screenshot-modal-done.png)
 
 ### 店铺档案
 
