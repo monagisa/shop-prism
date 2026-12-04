@@ -2,7 +2,6 @@
  * ui/modal.js —— 下载任务弹窗（逐文件状态 + 总进度 + 失败重试）
  * 进度条：分段缓动 + 扫光 + 阶段文案 + 百分比（等宽数字），完成时整条收束成实色。
  */
-import { safeName } from '../core/util.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtSize = (n) => {

@@ -1,28 +1,23 @@
 /**
  * content_scripts.js —— 引导器
- * document_start 注入：判断平台 → 动态加载对应 adapter → 挂载面板
+ *
+ * document_start 注入：查平台注册表 → 决定模式 → 挂面板
+ *   detail  素材面板（主图 / 详情图 / SKU / 视频 / 评价）
+ *   data    数据页面板（表格抓取 / 导出 CSV）
+ *
+ * 注册表来自 source/adapters/registry.js，是店透视 43 个模块 host 规则的归一化结果。
  */
 (function () {
-  console.log('[DTS Pro] content script start @', location.href);
   if (window.top !== window.self) return;
   if (window.__DTS_PRO_BOOTED__) return;
   window.__DTS_PRO_BOOTED__ = true;
 
-  const RULES = [
-    { key: 'taobao', test: (h) => /(^|\.)(detail|new-detail|chaoshi\.detail)\.tmall\.com$|^item\.taobao\.com$|^new-item\.taobao\.com$|^detail\.tmall\.hk$|^detail\.liangxinyao\.com$|^detail\.yao\.95095\.com$|^traveldetail\.fliggy\.com$/.test(h) },
-    { key: 'jd', test: (h) => /^item\.jd\.com$|^item\.m\.jd\.com$|^npcitem\.jd\.hk$/.test(h) },
-    { key: 'ali1688', test: (h) => /^detail\.1688\.com$|^m\.1688\.com$/.test(h) },
-    { key: 'douyin', test: (h) => /^haohuo\.jinritemai\.com$|^fxg\.jinritemai\.com$|^buyin\.jinritemai\.com$|^(www|m)\.douyin\.com$/.test(h) },
-    { key: 'pdd', test: (h) => /^pifa\.pinduoduo\.com$|^mobile\.pinduoduo\.com$|^m\.pinduoduo\.com$|yangkeduo\.com$/.test(h) }
-  ];
-
+  /* 不再做「站名白名单」预过滤——它会把 detail.liangxinyao.com、item.jingdonghealth.cn
+     这类不带品牌词的域名挡掉。注册表本身只有 20KB，动态 import 一次成本可以忽略。 */
   const host = location.hostname;
-  let hit = RULES.find((r) => r.test(host));
+  const CURRENT = { adapter: null, mod: null };
 
-  /* 供扩展独立页面（page/rates.html）远程调用采集 */
-  const CURRENT = { adapter: null, hit: null };
-
-  /* 在商品页内播放评价视频（评价视频走 alicdn 防盗链，只有同源 Referer 才放行） */
+  /* ---------------- 评价视频播放（要走商品页 referer） ---------------- */
   const playVideoOverlay = (url) => {
     if (!url) return;
     const old = document.getElementById('dts_play_mask');
@@ -72,7 +67,7 @@
     });
   };
 
-  /* 测试用假评价：只在 ?dts_test=xxx 的本地 fixture 页启用，方便验证下载筛选 */
+  /* ---------------- 测试用假评价（?dts_test=xxx 的本地页） ---------------- */
   const fakeRates = (p) => {
     const pageNo = Number(p.pageNo) || 1;
     const pageSize = Number(p.pageSize) || 20;
@@ -109,6 +104,7 @@
     };
   };
 
+  /* ---------------- 与扩展页面（page/rates.html）的桥 ---------------- */
   let bridgeBound = false;
   const bindBridge = () => {
     if (bridgeBound) return;
@@ -119,7 +115,16 @@
       (async () => {
         try {
           if (msg.action === 'DTS_PING') {
-            return reply({ ok: true, platform: CURRENT.hit && CURRENT.hit.key, url: location.href });
+            const m = CURRENT.mod;
+            return reply({
+              ok: true,
+              platform: (m && m.adapter) || '',
+              module: (m && m.name) || '',
+              mode: (m && m.mode) || '',
+              mounted: !!document.getElementById('dts_item'),
+              detail: CURRENT.adapter ? isDetailPage() : false,
+              url: location.href
+            });
           }
           if (msg.action === 'DTS_ITEM') {
             const a = CURRENT.adapter;
@@ -129,7 +134,7 @@
               ok: true,
               item: {
                 platform: d.platform || a.platformName || '',
-                platformKey: a.platformKey || (CURRENT.hit && CURRENT.hit.key) || '',
+                platformKey: a.platformKey || a.key || '',
                 itemId: d.itemId || '',
                 title: d.title || '',
                 shopName: d.shopName || '',
@@ -150,7 +155,7 @@
             return reply({ ok: !!res, props, sku: (res && res.sku) || null });
           }
           if (msg.action === 'DTS_RATES') {
-            if (typeof testKey !== 'undefined' && testKey) return reply({ ok: true, ...fakeRates(msg.payload || {}) });
+            if (testKey) return reply({ ok: true, ...fakeRates(msg.payload || {}) });
             const a = CURRENT.adapter;
             if (!a) return reply({ ok: false, error: '当前页面没有加载适配器' });
             const { makeRateFetcher } = await import(chrome.runtime.getURL('source/core/rate.js'));
@@ -175,31 +180,50 @@
           return reply({ ok: false, error: String((e && e.message) || e) });
         }
       })();
-      return true; /* 异步 sendResponse */
+      return true;
     });
   };
 
-  /* 调试/离线联调：?dts_test=jd|taobao|ali1688|douyin|pdd 强制注入对应适配器 */
-  const testKey = new URLSearchParams(location.search).get('dts_test');
-  if (!hit && testKey) {
-    hit = RULES.find((r) => r.key === testKey) || null;
-  }
-  if (!hit) return;
-  bindBridge();
-
-  /* 仅商品详情类页面（排除列表页/首页，减少打扰） */
+  /* ---------------- 详情页判定 ---------------- */
+  const DETAIL_GATE = {
+    taobao: () => /[?&](id|itemId|item_id)=\d{6,}/.test(location.href)
+      || /\/item\/\d{6,}/.test(location.pathname)
+      || /(^|\.)detail\.(tmall\.com|tmall\.hk|liangxinyao\.com|yao\.95095\.com)$|^traveldetail\./.test(host),
+    jd: () => /\/\d{6,}\.html$/.test(location.pathname),
+    ali1688: () => /\/offer\/\d+\.html$/.test(location.pathname),
+    douyin: () => /^haohuo\./.test(host)
+      || /\/goods\/|\/product\/|\/shop\/|[?&](goods_id|product_id)=\d+/.test(location.href),
+    pdd: () => /[?&](goods_id|goodsId)=\d+/.test(location.href)
+      || /\/goods(\/|\.html)|\/goods_detail/.test(location.href),
+    xhs: () => /goods/.test(location.href),
+    intl: () => true
+  };
   const isDetailPage = () => {
     if (testKey) return true;
-    if (hit.key === 'taobao') {
-      return /detail\.tmall|item\.taobao|new-item|traveldetail/.test(host)
-        ? /[?&](id|itemId)=\d+|\/item\/\d+/.test(location.href) || /detail\.tmall|item\.taobao/.test(host)
-        : false;
-    }
-    if (hit.key === 'jd') return /\/\d+\.html/.test(location.pathname);
-    if (hit.key === 'ali1688') return /\/offer\/\d+\.html/.test(location.pathname);
-    if (hit.key === 'douyin') return /goods|product|detail|haohuo/.test(location.href);
-    if (hit.key === 'pdd') return /goods|detail/.test(location.href);
-    return true;
+    const a = CURRENT.adapter;
+    if (!a) return false;
+    const f = DETAIL_GATE[a.key || a.platformKey];
+    return f ? f() : true;
+  };
+
+  /* ---------------- 失败提示 ---------------- */
+  const mountFailHint = (msg) => {
+    try {
+      if (document.getElementById('sp_fail_hint')) return;
+      const el = document.createElement('div');
+      el.id = 'sp_fail_hint';
+      el.style.cssText = [
+        'position:fixed', 'left:16px', 'bottom:16px', 'z-index:2147483000',
+        'max-width:min(420px,80vw)', 'padding:9px 12px',
+        'background:#1b1f27', 'color:#fff', 'border-radius:8px',
+        'font:12px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+        'box-shadow:0 6px 20px rgba(0,0,0,.28)', 'cursor:pointer'
+      ].join(';');
+      el.textContent = `ShopPrism：${msg}（点此关闭）`;
+      el.addEventListener('click', () => el.remove());
+      (document.body || document.documentElement).appendChild(el);
+      setTimeout(() => { try { el.remove(); } catch (e) {} }, 12000);
+    } catch (e) { /* ignore */ }
   };
 
   const waitDOM = () => new Promise((resolve) => {
@@ -211,50 +235,124 @@
     setTimeout(() => { try { obs.disconnect(); } catch (e) {} resolve(); }, 15000);
   });
 
+  /* ---------------- 启动 ---------------- */
+  const testKey = new URLSearchParams(location.search).get('dts_test');
+
+  const mountData = async (mod) => {
+    await waitDOM();
+    const { mountDataPanel } = await import(chrome.runtime.getURL('source/ui/datapanel.js'));
+    mountDataPanel(mod);
+  };
+
+  const mountDetail = async (mod) => {
+    let adapter = null;
+    try {
+      adapter = (await import(chrome.runtime.getURL(`source/adapters/${mod.adapter}.js`))).default;
+    } catch (e) {
+      console.error('[ShopPrism] 适配器加载失败:', mod.adapter, e);
+      mountFailHint(`${mod.adapter} 适配器加载失败，右侧面板无法启动`);
+      return;
+    }
+    if (!adapter || typeof adapter.extract !== 'function') {
+      mountFailHint(`${mod.adapter} 适配器格式不正确`);
+      return;
+    }
+
+    /* 抖音网页端不给商品数据：详情页一律是「请使用抖音APP扫码」的引导页，
+       旧版 item2 页面已下线。这种情况直接给一条说明，不要挂一个全是「—」的空面板，
+       否则用户会以为是插件坏了。 */
+    if ((adapter.key || adapter.platformKey) === 'douyin') {
+      await waitDOM();
+      const bad = /请使用抖音APP扫码|检测到当前环境存在安全风险|页面已下线|当前页面版本过低/;
+      let txt = '';
+      /* 抖音是 SPA，扫码引导文案要等 JS 渲染完才出现，最多等 6 秒 */
+      for (let i = 0; i < 12; i++) {
+        txt = (document.body && document.body.innerText) || '';
+        if (bad.test(txt)) break;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      if (bad.test(txt)) {
+        mountFailHint('抖音网页端不提供商品数据（官方只在 APP 内展示），本插件在抖音暂不可用');
+        return;
+      }
+    }
+
+    CURRENT.adapter = adapter;
+    CURRENT.mod = mod;
+    bindBridge();
+
+    try {
+      const ui = await import(chrome.runtime.getURL('source/ui/panel.js'));
+      await waitDOM();
+      ui.initToast();
+      await ui.mountPanel(adapter);
+
+      /* 很多平台（1688 / 拼多多 / 京东新版）是异步渲染，面板挂载时画廊还没出来。
+         这里补两次静默重采，用户什么都不用点。 */
+      [3500, 8500].forEach((ms) => {
+        setTimeout(() => {
+          if (!document.getElementById('dts_item')) return;
+          try { window.dispatchEvent(new CustomEvent('dts-desc-ready')); } catch (e) {}
+        }, ms);
+      });
+    } catch (e) {
+      console.error('[ShopPrism] 面板挂载失败:', e);
+      mountFailHint(`面板挂载失败：${(e && e.message) || e}`);
+    }
+  };
+
   const boot = async () => {
-    if (!isDetailPage()) {
-      /* SPA 路由切换后再判断一次 */
+    /* ?sp_data=1 强制在当前页开数据页面板（任意页面都能用，也方便调试） */
+    const forceData = new URLSearchParams(location.search).get('sp_data');
+    if (forceData) {
+      await waitDOM();
+      CURRENT.mod = { name: 'data_page', mode: 'data', adapter: null };
+      bindBridge();
+      await mountData(CURRENT.mod);
+      return;
+    }
+
+    let mod = null;
+    try {
+      const { resolveModule } = await import(chrome.runtime.getURL('source/adapters/registry.js'));
+      mod = resolveModule(location.href);
+    } catch (e) {
+      console.warn('[ShopPrism] 注册表加载失败:', e);
+    }
+
+    /* ?dts_test=jd|taobao|ali1688|douyin|pdd 强制指定适配器（离线联调用） */
+    if (testKey) mod = { name: `test_${testKey}`, mode: 'detail', adapter: testKey };
+
+    if (!mod || mod.mode === 'off') {
+      /* SPA 路由变化后再判一次 */
       let last = location.href;
       setInterval(() => {
         if (location.href !== last) {
           last = location.href;
-          if (isDetailPage() && !document.getElementById('dts_item')) boot();
+          if (!document.getElementById('dts_item')) boot();
         }
       }, 1500);
       return;
     }
 
-    try {
-      const adapterUrl = chrome.runtime.getURL(`source/adapters/${hit.key}.js`);
-      const adapter = (await import(adapterUrl)).default;
-      if (!adapter || typeof adapter.extract !== 'function') return;
-      CURRENT.adapter = adapter;
-      CURRENT.hit = hit;
+    if (mod.mode === 'data') {
+      CURRENT.mod = mod;
       bindBridge();
-
-      const uiUrl = chrome.runtime.getURL('source/ui/panel.js');
-      const ui = await import(uiUrl);
-
-      await waitDOM();
-      ui.initToast();
-      await ui.mountPanel(adapter);
-
-      /* SPA 路由变化：销毁旧面板并重新采集 */
-      let lastUrl = location.href;
-      setInterval(() => {
-        if (location.href !== lastUrl) {
-          lastUrl = location.href;
-          if (!isDetailPage()) {
-            document.getElementById('dts_item')?.remove();
-            return;
-          }
-          if (!document.getElementById('dts_item')) boot();
-        }
-      }, 1500);
-    } catch (e) {
-      console.warn('[DTS Pro] boot failed:', e);
+      await mountData(mod);
+      return;
     }
+
+    /* detail 模式：不是详情页就退化成数据页（列表页也有用——能抓商品表格） */
+    await waitDOM();
+    if (!testKey && DETAIL_GATE[mod.adapter] && !DETAIL_GATE[mod.adapter]()) {
+      CURRENT.mod = { name: mod.name, mode: 'data', adapter: null };
+      bindBridge();
+      await mountData(CURRENT.mod);
+      return;
+    }
+
+    await mountDetail(mod);
   };
 
-  boot();
+  boot().catch((e) => console.warn('[ShopPrism] boot failed:', e));
 })();

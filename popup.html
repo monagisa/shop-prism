@@ -6,33 +6,142 @@
 <link rel="stylesheet" href="source/tokens.css" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { width: 360px; font-family: var(--sp-font); font-size: 12px; color: var(--sp-ink); background: var(--sp-bg); }
-  .hd { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--sp-action); color: var(--sp-action-ink); }
-  .logo { width: 26px; height: 26px; border-radius: 8px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; }
-  .logo svg { width: 17px; height: 17px; display: block; }
-  .hd .t { font-size: 13px; font-weight: 600; }
-  .hd .v { font-size: 11px; opacity: .82; margin-left: auto; font-variant-numeric: tabular-nums; }
-  .cur { padding: 10px 14px; background: var(--sp-surface); border-bottom: 1px solid var(--sp-line); }
-  .cur .row { display: flex; gap: 6px; align-items: flex-start; }
-  .cur .k { color: var(--sp-muted); flex-shrink: 0; width: 44px; }
-  .cur .val { flex: 1; word-break: break-all; }
-  .cur .state { margin-top: 6px; font-size: 11px; color: var(--sp-good); }
-  .cur .state.warn { color: #d97706; }
-  .tip { padding: 10px 14px; color: var(--sp-muted); line-height: 1.7; border-bottom: 1px solid var(--sp-line); }
-  .grp { padding: 8px 14px 4px; }
-  .grp h4 { font-size: 11px; color: var(--sp-muted); font-weight: 500; margin-bottom: 6px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-bottom: 8px; }
-  .card {
-    height: 34px; display: flex; align-items: center; justify-content: center;
-    padding: 0 6px; border: 1px solid var(--sp-line-strong); border-radius: var(--sp-r-btn);
-    background: var(--sp-bg); color: var(--sp-ink); font: 500 12px/1 var(--sp-font);
-    cursor: pointer; white-space: nowrap;
-    transition: background-color var(--sp-dur) var(--sp-ease), border-color var(--sp-dur) var(--sp-ease);
+  body {
+    width: 348px;
+    font-family: var(--sp-font);
+    font-size: 12px;
+    color: var(--sp-ink);
+    background: var(--sp-bg);
+    -webkit-font-smoothing: antialiased;
   }
-  .card:hover { background: color-mix(in oklab, var(--sp-bg) 94%, var(--sp-ink)); border-color: color-mix(in oklab, var(--sp-ink) 35%, transparent); }
+
+  /* ---------- 头部 ---------- */
+  .hd {
+    display: flex; align-items: center; gap: 9px;
+    padding: 13px 14px 14px;
+    background: linear-gradient(135deg, #0551fd 0%, #2f6bff 58%, #4d86ff 100%);
+    color: #fff;
+  }
+  .logo {
+    width: 28px; height: 28px; border-radius: 9px;
+    background: rgba(255,255,255,.2);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
+  }
+  .logo svg { width: 18px; height: 18px; display: block; }
+  .hd .t { font-size: 13.5px; font-weight: 600; letter-spacing: .1px; }
+  .hd .v {
+    margin-left: auto; font-size: 10.5px; font-variant-numeric: tabular-nums;
+    padding: 2px 7px; border-radius: 20px; background: rgba(255,255,255,.18);
+  }
+
+  /* ---------- 状态卡 ---------- */
+  .st {
+    position: relative;
+    display: flex; align-items: flex-start; gap: 10px;
+    margin: 12px 12px 0;
+    padding: 11px 12px 11px 13px;
+    border-radius: var(--sp-r-lg);
+    background: var(--sp-surface);
+    overflow: hidden;
+  }
+  /* 左侧色条：一眼看出状态 */
+  .st::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--sp-muted); border-radius: 3px 0 0 3px;
+  }
+  .st.ok::before { background: var(--sp-good); }
+  .st.warn::before { background: var(--sp-mid); }
+  .st.ok { background: #f0fbf4; }
+  .st.warn { background: #fff8ec; }
+
+  .st-ico {
+    flex: 0 0 auto; width: 18px; height: 18px; margin-top: 1px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #fff; background: var(--sp-muted);
+  }
+  .st.ok .st-ico { background: var(--sp-good); }
+  .st.warn .st-ico { background: var(--sp-mid); }
+
+  .st-body { flex: 1; min-width: 0; }
+  .st-t { font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+  .st.ok .st-t { color: #0b7a3d; }
+  .st.warn .st-t { color: #9a5b06; }
+  .st-s {
+    margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--sp-muted);
+    font-family: var(--sp-mono); word-break: break-all;
+  }
+  .st-s b { font-family: var(--sp-font); font-weight: 500; color: var(--sp-ink); }
+
+  .st-act {
+    flex: 0 0 auto; align-self: center;
+    height: 26px; padding: 0 10px;
+    border: 1px solid var(--sp-line-strong); border-radius: var(--sp-r-btn);
+    background: var(--sp-bg); color: var(--sp-ink);
+    font: 500 11.5px/1 var(--sp-font); cursor: pointer;
+    transition: background-color var(--sp-dur) var(--sp-ease);
+  }
+  .st-act:hover { background: var(--sp-surface-2); }
+  .st-act:active { transform: translateY(1px); }
+
+  /* ---------- 分组 ---------- */
+  .sec { padding: 14px 12px 0; }
+  .sec-hd {
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 8px;
+  }
+  .sec-hd span:first-child {
+    font-size: 11px; font-weight: 600; color: var(--sp-muted);
+    letter-spacing: .3px; text-transform: uppercase;
+  }
+  .sec-hd .tip { margin-left: auto; font-size: 10.5px; color: var(--sp-muted); opacity: .85; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+  .card {
+    height: 34px;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 0 6px;
+    border: 1px solid var(--sp-line-strong); border-radius: var(--sp-r-btn);
+    background: var(--sp-bg); color: var(--sp-ink);
+    font: 500 12px/1 var(--sp-font);
+    cursor: pointer; white-space: nowrap;
+    transition: background-color var(--sp-dur) var(--sp-ease),
+                border-color var(--sp-dur) var(--sp-ease),
+                transform var(--sp-dur) var(--sp-ease);
+  }
+  .card:hover {
+    background: color-mix(in oklab, var(--sp-bg) 94%, var(--sp-ink));
+    border-color: color-mix(in oklab, var(--sp-ink) 35%, transparent);
+  }
   .card:active { transform: translateY(1px) scale(.985); }
   .card:focus-visible { outline: 2px solid var(--sp-action); outline-offset: 2px; }
-  .ft { padding: 8px 14px 12px; font-size: 11px; color: var(--sp-muted); text-align: center; border-top: 1px solid var(--sp-line); }
+  .card.is-merchant { color: var(--sp-muted); font-size: 11.5px; }
+  .card.is-merchant:hover { color: var(--sp-ink); }
+
+  /* ---------- 折叠 ---------- */
+  .fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--sp-dur) var(--sp-ease); }
+  .fold > div { overflow: hidden; }
+  .fold.on { grid-template-rows: 1fr; }
+  .fold .grid { padding-top: 6px; }
+
+  .more {
+    display: flex; align-items: center; gap: 4px;
+    margin-top: 7px; padding: 5px 8px; margin-left: -8px;
+    border: 0; border-radius: var(--sp-r-sm); background: none; cursor: pointer;
+    font: 500 11.5px/1 var(--sp-font); color: var(--sp-muted);
+    transition: background-color var(--sp-dur) var(--sp-ease), color var(--sp-dur) var(--sp-ease);
+  }
+  .more:hover { color: var(--sp-ink); background: var(--sp-surface); }
+  .more i { font-style: normal; font-size: 9px; transition: transform var(--sp-dur) var(--sp-ease); }
+  .more.on i { transform: rotate(180deg); }
+
+  /* ---------- 底部 ---------- */
+  .ft {
+    margin-top: 14px; padding: 9px 12px 11px;
+    border-top: 1px solid var(--sp-line);
+    font-size: 10.5px; color: var(--sp-muted); text-align: center;
+  }
 </style>
 </head>
 <body>
@@ -42,21 +151,28 @@
     <div class="v" id="ver">v1.0.0</div>
   </div>
 
-  <div class="cur" id="cur">
-    <div class="row"><div class="k">当前页</div><div class="val" id="curUrl">—</div></div>
-    <div class="state warn" id="curState">正在检测…</div>
+  <div class="st" id="st">
+    <div class="st-ico" id="stIco">·</div>
+    <div class="st-body">
+      <div class="st-t" id="stTitle">正在检测当前页…</div>
+      <div class="st-s" id="stSub">—</div>
+    </div>
+    <button class="st-act" id="stAct" hidden>刷新</button>
   </div>
 
-  <div class="tip">
-    打开<b>淘宝/天猫 · 京东 · 1688 · 抖音 · 拼多多</b>商品详情页，右侧会自动出现面板：一键下载主图 / 详情图 / SKU 图 / 主图视频，并可导出商品信息。
+  <div class="sec">
+    <div class="sec-hd"><span>常用平台</span><span class="tip">详情页自动出面板</span></div>
+    <div class="grid" id="linksTop"></div>
+    <div class="fold" id="foldBuyer"><div><div class="grid" id="linksMore"></div></div></div>
+    <button class="more" id="btnMore">更多平台 <i>▾</i></button>
   </div>
 
-  <div class="grp">
-    <h4>常用入口</h4>
-    <div class="grid" id="links"></div>
+  <div class="sec">
+    <button class="more" id="btnSeller">商家后台 · 表格导出 <i>▾</i></button>
+    <div class="fold" id="foldSeller"><div><div class="grid" id="linksSeller"></div></div></div>
   </div>
 
-  <div class="ft">商品素材与评价数据 · 全部在页面内实时解析</div>
+  <div class="ft">全部在页面内解析 · 不上传数据</div>
   <script src="popup.js"></script>
 </body>
 </html>

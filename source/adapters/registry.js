@@ -1,0 +1,278 @@
+/**
+ * registry.js —— 平台注册表（由 dts-reverse/tools/gen-registry.js 生成，不要手改）
+ *
+ * 来源：店透视 worker.json 的 43 个模块 host 规则。
+ * mode: detail = 素材面板 / data = 数据页面板 / off = 不注入
+ *
+ * 匹配方式：把 hosts 里的字符串当作「URL 子串」逐个 includes——和店透视一致。
+ * 顺序有意义：先匹配到的生效，所以 detail 类排在 data 类前面。
+ */
+
+export const MODULES = [
+  {
+    name: "douyin_detail",
+    mode: "detail",
+    adapter: "douyin",
+    hosts: ["//haohuo.jinritemai.com","//www.douyin.com/goods/"]
+  },
+  {
+    name: "xhs_detail",
+    mode: "detail",
+    adapter: "xhs",
+    hosts: ["//www.xiaohongshu.com/goods","//www.xiaohongshu.com/goods-detail"]
+  },
+  {
+    name: "xhs_platform",
+    mode: "data",
+    adapter: null,
+    hosts: ["ark.xiaohongshu.com","pgy.xiaohongshu.com","ad.xiaohongshu.com"]
+  },
+  {
+    name: "tb_liveplatform",
+    mode: "data",
+    adapter: null,
+    hosts: ["//live.taobao.com/","//liveplatform.taobao.com/","//duomeiti.taobao.com/live/","//darenmcn.taobao.com","//market.m.taobao.com/app/mtb/live-data-screen/","//market.m.taobao.com/app/mtb/live-professional-screen/"]
+  },
+  {
+    name: "pdd_yingxiao",
+    mode: "data",
+    adapter: null,
+    hosts: ["yingxiao.pinduoduo.com"]
+  },
+  {
+    name: "pdd_pfdetail",
+    mode: "detail",
+    adapter: "pdd",
+    hosts: ["//pifa.pinduoduo.com/"]
+  },
+  {
+    name: "pdd_mobile",
+    mode: "detail",
+    adapter: "pdd",
+    hosts: ["//mobile.pinduoduo.com/","//mobile.yangkeduo.com/"]
+  },
+  {
+    name: "pdd_sycm",
+    mode: "data",
+    adapter: null,
+    hosts: ["//mms.yangkeduo.com/","//mms.pinduoduo.com/","//live.pinduoduo.com/"]
+  },
+  {
+    name: "jd_szpp",
+    mode: "data",
+    adapter: null,
+    hosts: ["ppzh.jd.com","jdsz.jd.com"]
+  },
+  {
+    name: "other_platform_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["mercadolibre.com","mercadolibre.com.mx","mercadolivre.com.br","mercadolivre.com.cl","mercadolibre.com.co","mercadolibre.com.ar","mercadolibre.cl","allegro.pl","youcloud.com","www.chanmama.com","cy.chanmama.com","www.kolkoc.com","ai.kolkoc.com","ai.chanmama.com","ad.chanmama.com","www.chanjing.cc","www.chanxuan.com","www.feigua.cn","dy.feigua.cn","pc.feigua.cn","zhixing.feigua.cn","yt.feigua.cn","zhitou.feigua.cn","ks.feigua.cn","bz.feigua.cn","www.qian-gua.com","www.kaogujia.com","ad.kaogujia.com","mock.ecbis.cn","www.nint.com","www.mktindex.com","www.huo1818.com","fastmoss.com","www.fastmoss.com","ninther.com","www.microdata-inc.com","dami.tikclubs.com","motemiaomiao.com","www.hellomadou.com","idea.xiaohongshu.com","chanmama.com/promotionRank","chuhaijiang.com","zhenghedata.com","chuhaijiang.com","echotik.live","kalodata.com","www.amdf.cn","86.daifa345.com","pipiads.com","tiktokshopglobalselling.com","ziniao.com","cc.oceanengine.com","yuntu.oceanengine.com","17zwd.com","vvic.com","vip.com","bao66.cn","52dsy.com","jp0663.com","shein.com","www.shein.com","us.shein.com","shein.com.hk","www.shein.com.hk","chinagoods.com","www.chinagoods.com","yiwugo.com","www.yiwugo.com","sjxz.cc","www.sjxz.cc","juyi5.cn","www.juyi5.cn","59ds.com","www.59ds.com","5ts.com","suning.com","dangdang.com","zhaojiafang.com","xingfujie.cn"]
+  },
+  {
+    name: "dy_trade",
+    mode: "data",
+    adapter: null,
+    hosts: ["//fxg.jinritemai.com","//puhuo.huitun.com","//puhuo-test.huitun.com","//172.31.96.158:5173","//172.31.96.178:5173","//172.31.97.74:5173","//172.31.97.7:5173","//172.31.96.204:5173","//172.31.97.52:5173","//localhost:5173","//tkpuhuo-test.huitun.com","//xterp.huitun.com","//fuwu.jinritemai.com/"]
+  },
+  {
+    name: "dy_huitun",
+    mode: "data",
+    adapter: null,
+    hosts: ["https://dy.huitun.com/"]
+  },
+  {
+    name: "dy_ocean",
+    mode: "data",
+    adapter: null,
+    hosts: ["qianchuan.jinritemai.com"]
+  },
+  {
+    name: "dy_detail",
+    mode: "data",
+    adapter: null,
+    hosts: ["//buyin.jinritemai.com/"]
+  },
+  {
+    name: "dy_compass",
+    mode: "data",
+    adapter: null,
+    hosts: ["//compass.jinritemai.com"]
+  },
+  {
+    name: "dy_strategy",
+    mode: "data",
+    adapter: null,
+    hosts: ["//compassbrand.jinritemai.com"]
+  },
+  {
+    name: "ozon_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["//www.ozon.ru"]
+  },
+  {
+    name: "shopee_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["//shopee.sg","//shopee.com.my","//shopee.com.tw","//shopee.co.id","//shopee.co.th","//shopee.ph","//shopee.vn","//shopee.com.br","//shopee.cl","//shopee.com.mx","//shopee.com.co","//shopee.com.la","//shopee.com.ar","//sg.xiapibuy.com","//my.xiapibuy.com","//th.xiapibuy.com","//id.xiapibuy.com","//vn.xiapibuy.com","//ph.xiapibuy.com","//xiapi.xiapibuy.com","//br.xiapibuy.com","//mx.xiapibuy.com","//shopeehk.com"]
+  },
+  {
+    name: "ebay_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["//www.ebay.com/"]
+  },
+  {
+    name: "lazada_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["//www.lazada.sg/"]
+  },
+  {
+    name: "tb_alimama",
+    mode: "data",
+    adapter: null,
+    hosts: ["//one.alimama.com/","//one.alimama.hk/",".taobao.com/home.htm/alltaopromotion",".taobao.com/home.htm/subway_new",".taobao.com/home.htm/display_new",".taobao.com/home.htm/adstrategy_content"]
+  },
+  {
+    name: "tb_trade",
+    mode: "data",
+    adapter: null,
+    hosts: ["//trade.taobao.com/trade/itemlist","//myseller.taobao.com","//myseller.tmall.com","//inventorymanage.tmall.com","//qn.taobao.com/home.htm","//qn.tmall.com/home.htm","//rate.taobao.com","//sale.tmall.com","//sale.taobao.com","//t-stage.tmall.com","//shell.mkt.taobao.com","//siteadmin.taobao.com","//item.upload.taobao.com/sell/ai/category.htm"]
+  },
+  {
+    name: "tb_detail",
+    mode: "detail",
+    adapter: "taobao",
+    hosts: ["//detail.tmall.com","//new-detail.tmall.com","//chaoshi.detail.tmall.com","//item.taobao.com","//new-item.taobao.com","//detail.tmall.hk","//detail.liangxinyao.com","//detail.yao.95095.com/","//traveldetail.fliggy.com","//traveldetail.fliggy.hk","//s.taobao.com/search","//new-s.taobao.com/","//tbzb.taobao.com/"]
+  },
+  {
+    name: "tb_homepage",
+    mode: "data",
+    adapter: null,
+    hosts: ["https://www.taobao.com/"]
+  },
+  {
+    name: "tb_shop",
+    mode: "data",
+    adapter: null,
+    hosts: ["tmall.com/search.htm","taobao.com/search.htm","jiyoujia.com/search.htm","tmall.hk/search.htm","liangxinyao.com/search.htm","tmall.com/category.htm","taobao.com/category.htm","jiyoujia.com/category.htm","tmall.hk/category.htm","liangxinyao.com/category.htm","tmall.com/category-","taobao.com/category-","jiyoujia.com/category-","tmall.hk/category-","liangxinyao.com/category-",".tmall.com/shop/view_shop.htm?",".taobao.com/shop/view_shop.htm?",".jiyoujia.com/shop/view_shop.htm?",".tmall.com/?",".taobao.com/?","fliggy.com",".tmall.hk/"]
+  },
+  {
+    name: "ali_detail",
+    mode: "detail",
+    adapter: "ali1688",
+    hosts: ["//detail.1688.com/offer/","//s.1688.com/","/page/offerlist.htm","//search.1688.com/","//order.1688.com/order/","//trade.1688.com/order/","//pages-fast.1688.com/","//air.1688.com/","//global.1688.com/","1688.com/page/offerlist","1688.com/page/index"]
+  },
+  {
+    name: "ali_homepage",
+    mode: "data",
+    adapter: null,
+    hosts: ["https://www.1688.com/","https://www.1688.com"]
+  },
+  {
+    name: "ali_homepage",
+    mode: "data",
+    adapter: null,
+    hosts: ["https://www.1688.com/?","https://www.1688.com/#"]
+  },
+  {
+    name: "tb_sycm",
+    mode: "data",
+    adapter: null,
+    hosts: ["//sycm.taobao.com/portal","//sycm.taobao.com/mc","//sycm.taobao.com/cc","//sycm.taobao.com/flow","//sycm.taobao.com/ipoll","//sycm.taobao.com/xsite","//sycm.taobao.com/adm","//sycm.taobao.com/bda","//sycm.taobao.com/fa","//sycm.taobao.com/datawar","//sycm.taobao.com/qos","//sycm.taobao.com/csp","//sycm.taobao.com/cds","//sycm.taobao.com/s_live","//bi.taobao.com/token3rd/dashboard/view/pc.htm","//sycm.taobao.com/s_miniapp_data","//sycm.taobao.com/public","//sycm.taobao.com/finance","//sycm.taobao.com/lab","//sycm.taobao.com/custom","//sycm.taobao.com/college","//sycm.taobao.com/xinsight","//onebp.taobao.com/index-onebp-sycm"]
+  },
+  {
+    name: "jd_detail",
+    mode: "detail",
+    adapter: "jd",
+    hosts: ["//item.jd.com/","//item.jd.hk/","//i-item.jd.com/","//search.jd.com/","//list.jd.com/","//npcitem.jd.hk/","//item.yiyaojd.com/","//item.jkcsjd.com/","//item.jingdonghealth.cn/","//ic-item.jd.com/"]
+  },
+  {
+    name: "jd_shop",
+    mode: "data",
+    adapter: null,
+    hosts: ["//mall.jd.com/","//mall.jd.com/view_search"]
+  },
+  {
+    name: "fzb_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["//detail.fangzhibao.com/","//search.fangzhibao.com/","//www.fangzhibao.com"]
+  },
+  {
+    name: "alibaba_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["alibaba.com"]
+  },
+  {
+    name: "syw_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["//www.3e3e.cn/",".3e3e.cn/"]
+  },
+  {
+    name: "wsy_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: [".wsy.com/"]
+  },
+  {
+    name: "hbt_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: [".hznzcn.com/"]
+  },
+  {
+    name: "smt_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["aliexpress.com","aliexpress.us","inbusiness.aliexpress.com"]
+  },
+  {
+    name: "tiktok_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["www.tiktok.com/shop","www.tiktok.com/view/product/","shop.tiktok.com/view/product/","shop.tiktok.com/my","shop.tiktok.com/","shop-id.tokopedia.com/"]
+  },
+  {
+    name: "ali_sycm",
+    mode: "data",
+    adapter: null,
+    hosts: ["//sycm.1688.com/ms"]
+  },
+  {
+    name: "tiktok_seller",
+    mode: "data",
+    adapter: null,
+    hosts: ["seller.tiktokshopglobalselling.com"]
+  },
+  {
+    name: "temu_detail",
+    mode: "detail",
+    adapter: "intl",
+    hosts: ["temu.com/"]
+  },
+];
+
+const norm = (s) => String(s || "").trim();
+
+/** 按 URL 匹配模块（子串匹配，先命中先用） */
+export function resolveModule(url) {
+  const u = norm(url);
+  if (!u) return null;
+  for (const m of MODULES) {
+    for (const h of m.hosts) {
+      if (h && u.includes(h)) return m;
+    }
+  }
+  return null;
+}
+
+/** 调试用：列出某 URL 命中的模块名 */
+export function explain(url) {
+  const m = resolveModule(url);
+  return m ? `${m.name} (${m.mode}${m.adapter ? "/" + m.adapter : ""})` : "未命中";
+}

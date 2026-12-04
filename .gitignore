@@ -10,10 +10,11 @@ _metadata/
 dist-*/
 *.zip
 
-# 截图与临时脚本
+# 截图与临时脚本（注意：_*.js 只忽略根目录的临时脚本，
+# 不能写全局 _*.js，否则会误伤 source/adapters/_generic.js）
 shot-*.png
 _*.mjs
-_*.js
+/_*.js
 
 # 系统
 .DS_Store

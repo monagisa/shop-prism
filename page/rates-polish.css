@@ -1,3 +1,14 @@
+/**
+ * rates-polish.css —— 评价页的「覆盖层」
+ *
+ * ⚠️ 这个文件是**后加载的覆盖样式**，优先级高于 rates.css。
+ *    改评价页样式时，如果改了 rates.css 没生效，八成是被这里盖住了——
+ *    早期就是踩过这个坑（列宽改了没反应）。
+ *
+ * 保留两个文件而不是合并，是因为这里大量用 !important 和精确列宽覆盖，
+ * 合并容易误伤 rates.css 的原始布局。新增样式建议直接写在这里。
+ */
+
 /* ==========================================================================
    ShopPrism · 骨架屏 + 进度条 + 整体 UI 打磨
    （追加在 rates.css 末尾，靠后覆盖前面的规则）
@@ -264,9 +275,9 @@ table.rt thead th {
 .table-wrap table.rt { table-layout: fixed; }
 .rt .c-ck { width: 30px; }
 .rt .c-idx { width: 44px; }
-.rt .c-nick { width: 92px; }
+.rt .c-nick { width: 110px; }
 .rt .c-time { width: 96px; }
-.rt .c-type { width: 62px; }
+.rt .c-type { width: 86px; }
 .rt .c-sku { width: 132px; }
 .rt .c-body { width: auto; min-width: 180px; }
 .rt .c-pic { width: 118px; }

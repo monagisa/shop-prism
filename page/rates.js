@@ -1,6 +1,18 @@
 /**
- * rates.js —— 商品评价全屏页
- * 数据来源：把请求转回当前商品标签页的 content script，由它调 mtop / 京东接口
+ * rates.js —— 商品评价全屏页（弹窗里的那个工作台）
+ *
+ * 数据来源：把请求转回当前商品标签页的 content script，由它调各平台接口
+ *（淘宝 mtop / 京东 club.jd.com / 1688 mtop / 拼多多 H5 proxy）。
+ *
+ * 这个文件比较长（2000+ 行），内部按注释分成五块，搜下面的关键词能跳过去：
+ *
+ *   1. 分页采集   —— pullPage / collectAll / loadNext，含各平台的分页换算与收尾判断
+ *   2. 图表       —— 手写 SVG（环形图、趋势线、条形图），刻意不引 echarts
+ *   3. 评价分析   —— 好评率、SKU 差评率、问题关键词；无星级平台显示「—」而不是 0%
+ *   4. SKU 分析   —— 按规格维度聚合
+ *   5. 词频分析   —— 分词 + Canvas 词云（renderWordCloud 在 wordcloud.js）
+ *
+ * 样式在 rates.css，覆盖层在 rates-polish.css（后者优先级更高，改样式先看它）。
  */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -75,7 +87,7 @@ async function resolveTab() {
     (t) =>
       t.id &&
       /^https?:/.test(t.url || '') &&
-      (/tmall\.com|taobao\.com|jd\.com|1688\.com|jinritemai\.com|pinduoduo\.com/.test(t.url) ||
+      (/tmall\.com|taobao\.com|jd\.com|1688\.com|jinritemai\.com|pinduoduo\.com|yangkeduo\.com|xiaohongshu\.com/.test(t.url) ||
         /* 本地 fixture（?dts_test=）也当商品页，方便离线联调 */
         /[?&]dts_test=/.test(t.url))
   );
@@ -152,7 +164,8 @@ async function loadItem() {
   state.item = r.item;
   document.title = `商品评价 · ${state.item.title || state.item.itemId || ''}`;
   const brand = $('.brand-name');
-  if (brand) brand.textContent = `商品评价 · ${state.item.shopName || state.item.title || ''}`.slice(0, 40);
+  /* 优先商品名：弹窗是在给「这件商品」看评价，店铺名做标题会让人以为是店铺评价 */
+  if (brand) brand.textContent = `商品评价 · ${state.item.title || state.item.shopName || ''}`.slice(0, 40);
 }
 
 /* ==========================================================================
@@ -163,7 +176,7 @@ const SPEED_GAP = { slow: 700, normal: 200, fast: 60 };
 /* 拉一页并合并进 state.list；返回本页新增条数 */
 async function pullPage(pageNo) {
   setProgress(true, `正在采集第 ${pageNo} 页${state.totalPage > 1 ? ` / 共 ${state.totalPage} 页` : ''}…`);
-  const r = await send('DTS_RATES', { itemId: state.item && state.item.itemId, pageNo, pageSize: state.pageSize }, 120000);
+  const r = await send('DTS_RATES', { itemId: state.item && state.item.itemId, pageNo, pageSize: state.pageSize }, 30000);
   state.stat = r.stat || state.stat;
   const total = num((r.stat && (r.stat.total || r.stat.allCount)) || 0);
   if (total) $('#total').textContent = total;
@@ -182,9 +195,14 @@ async function pullPage(pageNo) {
     added += 1;
   });
   $('#loaded').textContent = state.list.length;
-  /* 接口给的 total 有时是模糊值（如「100+」），出现少于已加载条数时以已加载为准 */
+  /* 接口给的 total 有时是模糊值（如「100+」），出现少于已加载条数时以已加载为准。
+     注意：这里只影响「分母怎么显示」，不能反过来当成「总量已到顶」的判断依据——
+     1688 / 拼多多这类接口不返回总数，若拿已加载数当总数，首屏 50 条就会被误判成
+     「已全部加载」，翻页按钮直接变成空操作。 */
   const shownTotal = Math.max(num($('#total').textContent) || 0, total || 0, state.list.length);
   $('#total').textContent = shownTotal;
+  /* 给主循环用：只有接口真的报了总数，才允许用它判断是否到底 */
+  state.apiTotal = total;
   if (!$('#total').textContent || $('#total').textContent === '0') $('#total').textContent = total || state.list.length;
   if (r.stat && r.stat.hasNext === false) state.totalPage = Math.max(state.totalPage, pageNo);
   return { added, got: (r.list || []).length };
@@ -199,7 +217,9 @@ function syncLoadUI() {
   }
   const busy = $('#pg-busy');
   if (busy) {
-    busy.textContent = state.finished ? '已全部加载' : '正在加载全部评价…';
+    busy.textContent = state.finished
+      ? '已全部加载'
+      : (state.loading ? '正在加载全部评价…' : '还有更多数据');
     busy.classList.toggle('done', !!state.finished);
   }
 }
@@ -246,16 +266,27 @@ async function collectAll() {
   renderAll();
   syncLoadUI();
   try {
-    for (let p = 1; p <= 60; p++) {
-      const res = await pullPage(p);
+    /* 首屏只拉 11 页（约 550 条）就收手：
+       - 500 条对好评率 / 词频 / SKU 分布已经足够有统计意义
+       - 1688 每页要打 3 次 mtop，拉 20 页以上很容易被限流挂住
+       想要更多可以点底部「›」继续加载（loadNext 每次一页）。 */
+    for (let p = 1; p <= 11; p++) {
+      let res;
+      try {
+        res = await pullPage(p);
+      } catch (e) {
+        /* 单页失败不要把已采集的全丢掉 */
+        toast(`第 ${p} 页采集失败，已保留 ${state.list.length} 条`, 'error');
+        break;
+      }
       if (state.list.length) renderAll();
       if (!res.got) {
         state.finished = true;
         break;
       }
       state.pageNo = p + 1;
-      const total = num(($('#total') || {}).textContent);
-      if (total && state.list.length >= total) {
+      /* 只有接口报了总数才据此收尾；没报就靠「本页返回空」终止 */
+      if (state.apiTotal && state.list.length >= state.apiTotal) {
         state.finished = true;
         break;
       }
@@ -1612,7 +1643,7 @@ async function runBulk(mode) {
 
 /* ---------------- 导出 ---------------- */
 function csvOf(list) {
-  const head = ['序号', '旺旺号', '初评时间', '评价类型', 'SKU', '初评', '晒图数', '视频', '有用', '追评', '商家回复'];
+  const head = ['序号', '用户名', '初评时间', '评价类型', 'SKU', '初评', '晒图数', '视频', '有用', '追评', '商家回复'];
   const rows = list.map((x, i) => [
     i + 1,
     x.nick || '',
@@ -1983,15 +2014,19 @@ function renderAnalysis() {
 
   $('#ana-loaded').textContent = list.length;
   $('#ana-total').textContent = num((state.stat && (state.stat.total || state.stat.allCount)) || 0) || list.length;
-  $('#ts-good').textContent = pct(s.nGood);
-  $('#ts-good-n').textContent = `${s.nGood}条`;
-  $('#ts-mid').textContent = pct(s.nMid);
-  $('#ts-mid-n').textContent = `${s.nMid}条`;
-  $('#ts-bad').textContent = pct(s.nBad);
-  $('#ts-bad-n').textContent = `${s.nBad}条`;
+  /* 拼多多这类接口不返回星级，全部落到「未标注」。此时四个卡片一律显示「—」，
+     不要显示 0%——那会让人误读成「全是差评」。 */
+  const rated = s.nGood + s.nMid + s.nBad;
+  const noStar = rated === 0;
+  $('#ts-good').textContent = noStar ? '—' : pct(s.nGood);
+  $('#ts-good-n').textContent = noStar ? '无星级数据' : `${s.nGood}条`;
+  $('#ts-mid').textContent = noStar ? '—' : pct(s.nMid);
+  $('#ts-mid-n').textContent = noStar ? '无星级数据' : `${s.nMid}条`;
+  $('#ts-bad').textContent = noStar ? '—' : pct(s.nBad);
+  $('#ts-bad-n').textContent = noStar ? '无星级数据' : `${s.nBad}条`;
   const badRate = s.total ? (((s.nMid + s.nBad) / s.total) * 100).toFixed(1).replace(/\.0$/, '') : '0';
-  $('#ts-badrate').textContent = `${badRate}%`;
-  $('#ts-badrate-n').textContent = `${s.nMid + s.nBad}条`;
+  $('#ts-badrate').textContent = noStar ? '—' : `${badRate}%`;
+  $('#ts-badrate-n').textContent = noStar ? '无星级数据' : `${s.nMid + s.nBad}条`;
 
   /* 环形图 */
   $('#struct-tip').textContent = `${s.total} 条有效评价`;

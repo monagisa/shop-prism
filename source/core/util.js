@@ -118,27 +118,39 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let bridgePromise = null;
 
-/** 把 page/mtop.js 注入到页面主世界（只注一次，等它真正执行完再返回） */
+/** 把主世界桥注入页面（只注一次，等它真正执行完再返回）
+ *  mtop.js：淘宝/1688 借 window.lib.mtop 代发（自带签名）
+ *  jd.js  ：京东借 window.PSign 算 h5st 签名
+ *  两个桥共用同一套 postMessage 协议，所以一起注入。 */
+const PAGE_BRIDGES = ['source/page/mtop.js', 'source/page/jd.js', 'source/page/probe.js'];
+
 function ensurePageBridge() {
   if (bridgePromise) return bridgePromise;
   bridgePromise = new Promise((resolve) => {
+    let left = PAGE_BRIDGES.length;
     let done = false;
-    const finish = (ok) => {
+    const finish = () => {
       if (done) return;
       done = true;
-      resolve(ok);
+      resolve(true);
     };
-    try {
-      const s = document.createElement('script');
-      s.src = chrome.runtime.getURL('source/page/mtop.js');
-      s.async = false;
-      s.addEventListener('load', () => { s.remove(); finish(true); });
-      s.addEventListener('error', () => finish(false));
-      (document.head || document.documentElement).appendChild(s);
-      setTimeout(() => finish(true), 3000);
-    } catch (e) {
-      finish(false);
-    }
+    const one = () => {
+      left -= 1;
+      if (left <= 0) finish();
+    };
+    PAGE_BRIDGES.forEach((file) => {
+      try {
+        const s = document.createElement('script');
+        s.src = chrome.runtime.getURL(file);
+        s.async = false;
+        s.addEventListener('load', () => { s.remove(); one(); });
+        s.addEventListener('error', one);
+        (document.head || document.documentElement).appendChild(s);
+      } catch (e) {
+        one();
+      }
+    });
+    setTimeout(finish, 3000);
   });
   return bridgePromise;
 }

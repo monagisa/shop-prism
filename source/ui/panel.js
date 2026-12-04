@@ -3,7 +3,7 @@
  * 布局：右侧固定、可折叠、可拖动；商品信息 + 图片勾选 + 一键打包 + 下载任务弹窗 + 设置。
  */
 import { toast, addPreZero, safeName } from '../core/util.js';
-import { downloadFiles, downloadText, fetchBlob } from '../core/downloader.js';
+import { downloadFiles, downloadText } from '../core/downloader.js';
 import { openTaskModal } from './modal.js';
 import { openPreview } from './preview.js';
 
@@ -18,7 +18,11 @@ const withUnit = (v, unit) => {
   if (v == null) return '';
   const s = String(v).trim();
   if (!s || s === '—') return s;
-  return s.endsWith(unit) ? s : `${s}${unit}`;
+  if (s.endsWith(unit)) return s;
+  /* 已经带了别的单位就别硬拼：兜底会把「已售 367件」塞进付款人数，
+     再追加「人」就变成「367件人」 */
+  if (/[件人万千个台套单笔次]$/.test(s)) return s;
+  return `${s}${unit}`;
 };
 /* 数值类字段用品牌蓝，文字类字段保持墨色 */
 const isNumVal = (v) => /^[¥￥\d]/.test(String(v == null ? '' : v).trim());

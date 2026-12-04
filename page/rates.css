@@ -232,9 +232,15 @@ table.rt tbody tr.on { background: #f2f7ff; }
 
 .c-ck { width: 34px; }
 .c-idx { width: 52px; color: var(--c-sub); }
-.c-nick { width: 104px; }
+.c-nick {
+  width: 110px;
+  /* 长昵称单行省略，跟「初评」列一样超出显示 ..，不要换行把行高撑起来 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .c-time { width: 112px; white-space: nowrap; color: var(--c-sub); }
-.c-type { width: 70px; }
+.c-type { width: 86px; white-space: nowrap; }
 .c-sku { width: 150px; word-break: break-all; line-height: 1.45; }
 .c-body { width: 300px; line-height: 1.55; word-break: break-all; }
 .c-pic { width: 144px; }
@@ -248,6 +254,7 @@ table.rt tbody tr.on { background: #f2f7ff; }
   border-radius: 10px;
   font-size: 11px;
   line-height: 16px;
+  white-space: nowrap;
 }
 .tag-good { background: #e9f9ef; color: #0f9d58; }
 .tag-mid { background: #fff4e5; color: #b26a00; }

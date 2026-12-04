@@ -2,8 +2,8 @@
  * adapters/douyin.js —— 抖音商城 / 抖店商品详情页
  * haohuo.jinritemai.com、fxg.jinritemai.com、www.douyin.com/goods
  */
-import { makeAdapter, pageDataList, deepFind, imgsFromBoxes, videosFromDom } from './_generic.js';
-import { formatPicUrl, pickText } from '../core/util.js';
+import { makeAdapter, videosFromDom } from './_generic.js';
+import { formatPicUrl } from '../core/util.js';
 
 function dyPic(raw) {
   let t = String(raw || '').trim();

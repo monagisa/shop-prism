@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ShopPrism",
-  "version": "1.17.0",
-  "description": "One-click export product images, videos, SKUs, detail shots and buyer shows; crawl product info, all reviews and review analytics. 电商运营工具箱：商品素材批量下载 + 评价采集与分析。",
+  "version": "1.21.0",
+  "description": "One-click export product images, videos, SKUs, detail shots and buyer shows; crawl product info, all reviews and review analytics. 电商运营工具箱：12 个平台素材下载 + 四平台评价分析 + 商家后台表格导出。",
   "minimum_chrome_version": "104",
   "permissions": [
     "cookies",
@@ -13,23 +13,40 @@
     "declarativeNetRequest",
     "declarativeNetRequestWithHostAccess"
   ],
-  "host_permissions": ["<all_urls>"],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "script/service_worker.js"
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["script/content_scripts.js"],
-      "css": ["source/tokens.css", "source/style.css", "source/style-bsu.css"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "script/content_scripts.js"
+      ],
+      "css": [
+        "source/tokens.css",
+        "source/style.css",
+        "source/style-buyershow.css"
+      ],
       "run_at": "document_start",
       "all_frames": false
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["source/*", "script/*", "icons/*", "page/*"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "source/*",
+        "script/*",
+        "icons/*",
+        "page/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "action": {
@@ -38,7 +55,11 @@
   },
   "declarative_net_request": {
     "rule_resources": [
-      { "id": "csp", "enabled": true, "path": "rules/csp.json" }
+      {
+        "id": "csp",
+        "enabled": true,
+        "path": "rules/csp.json"
+      }
     ]
   },
   "icons": {

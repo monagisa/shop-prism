@@ -6,8 +6,7 @@
  *   2) DOM 解析（新版 Vue SSR class* 选择器 + 旧版 DOM id）
  *   3) 详情图 descUrl 远程抓取 + 正则提取
  */
-import { pickText, pickOne, textOf, formatPicUrl, safeName, callMtop, callPage } from '../core/util.js';
-import { callBackground } from '../core/util.js';
+import { pickText, formatPicUrl, safeName, callMtop, callPage, callBackground } from '../core/util.js';
 
 /* 好评率：可能是 "98.6%"、98.6、0.986，或 {rateText:"近3个月好评率高达100.0%"} */
 function pickFavRate(v) {
@@ -488,17 +487,9 @@ export default {
     return Promise.race([p, timeout]);
   },
 
-  /** 淘宝/天猫新版详情区（descV8）是滚动懒加载，先滚到底把图逼出来 */
+  /** 不再滚屏逼懒加载。淘宝详情图走 mtop 的 descV8 接口拿（startDescFetch），
+      DOM 只作兜底——滚屏会让用户看到页面自己动，体验很差。 */
   async prepareDesc() {
-    const h = () => document.body.scrollHeight;
-    window.scrollTo(0, h());
-    await new Promise((r) => setTimeout(r, 2000));
-    window.scrollTo(0, Math.floor(h() * 0.92));
-    await new Promise((r) => setTimeout(r, 1800));
-    window.scrollTo(0, Math.floor(h() * 0.7));
-    await new Promise((r) => setTimeout(r, 1200));
-    window.scrollTo(0, 0);
-    await new Promise((r) => setTimeout(r, 300));
     return true;
   },
 

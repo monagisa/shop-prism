@@ -1,3 +1,14 @@
+/**
+ * style-buyershow.css —— 买家秀 / 评价分析弹窗的样式
+ *
+ * 只作用于这三个容器（都是面板自己注入的，不会影响宿主页面）：
+ *   #dts_bsu_mask  买家秀下载设置弹窗
+ *   #dts_bsu_prev  买家秀预览
+ *   #dts_ana_mask  评价分析弹窗
+ *
+ * 原名 style-bsu.css（bsu = buyer show 的缩写），含义太隐晦，改成现在这个名字。
+ */
+
 /* ================= 买家秀下载设置弹窗 ================= */
 #dts_bsu_mask .dts-btn,
 #dts_bsu_prev .dts-btn,
