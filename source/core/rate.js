@@ -434,7 +434,7 @@ export function makeRateFetcher(adapter) {
   }
   const label = (adapter.platformName && adapter.platformName()) || adapter.label || key || '该平台';
   return async () => {
-    const e = new Error(`${label}暂不支持评价采集（当前只有淘宝/天猫、京东支持）`);
+    const e = new Error(`${label}暂不支持评价采集（当前支持淘宝/天猫、京东、1688、拼多多）`);
     e.code = 'RATE_UNSUPPORTED';
     throw e;
   };

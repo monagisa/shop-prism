@@ -122,7 +122,7 @@ let bridgePromise = null;
  *  mtop.js：淘宝/1688 借 window.lib.mtop 代发（自带签名）
  *  jd.js  ：京东借 window.PSign 算 h5st 签名
  *  两个桥共用同一套 postMessage 协议，所以一起注入。 */
-const PAGE_BRIDGES = ['source/page/mtop.js', 'source/page/jd.js', 'source/page/probe.js'];
+const PAGE_BRIDGES = ['source/page/mtop.js', 'source/page/jd.js', 'source/page/probe.js', 'source/page/xhs.js'];
 
 function ensurePageBridge() {
   if (bridgePromise) return bridgePromise;

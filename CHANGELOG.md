@@ -5,6 +5,39 @@
 
 ---
 
+## v1.22.0 — 2026-12-05
+
+### 新增
+
+- **小红书素材采集真机跑通**。此前 `xhs.js` 是 76 行语义选择器盲写，从未验证；
+  现改为「商城接口优先、页面内嵌数据次之、DOM 兜底」三层
+- 新增主世界桥 `source/page/xhs.js`：借页面的 `window._webmsxyw(path)` 生成
+  `X-t` / `X-s` 签名，在页面内完成跨域请求，content script 只传路径
+
+### 实测结果
+
+| 商品 | 主图 | 详情图 | SKU 数 | 其他 |
+| --- | --- | --- | --- | --- |
+| WW.复古轻奢长链项链 | 6 | 20 | 1 | 店铺「Whimsy-Whamsy的店」、已售 879 |
+| 知音漫客 704 期礼盒 | 8 | 35 | 3 | 已售 102 |
+
+接口为 `mall.xiaohongshu.com/api/store/jpd/edith/detail/h5/toc`，
+实测**不要求登录**，只校验签名（假 ID 返回 `602 item not found`）。
+
+### 说明
+
+- `data.template` 是区块树（51 个 block，无数据），商品数据在 `data.template_data[0]`；
+  `data.common_data` 是 JSON 字符串，需二次 parse 才能取到 `statisticInfo.skuNum`
+- SKU 图为 0 属正常：小红书 `skuList` 恒为空数组，`variants[].imageUrl` 也是空串，
+  规格图本身不提供
+- 小红书商品页不展示评价区，评价采集暂不支持；点击「评价」会提示当前支持的平台
+
+### 修复
+
+- 评价不支持的提示文案从「只有淘宝/天猫、京东」更新为四平台
+
+---
+
 ## v1.21.0 — 2026-12-04
 
 ### 新增

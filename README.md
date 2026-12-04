@@ -145,6 +145,7 @@
 | 收藏人数 / 好评率 / 店铺评分 | `mtop.taobao.detail.getdetail`、`rateVO` / `storeCardVO` |
 | 完整评价 | 淘宝 `mtop.taobao.rate.detaillist.get`、京东 `club.jd.com`、1688 `mtop…queryItemRatedListV2`、拼多多 `GET /proxy/api/reviews/{id}/list` |
 | 详情图 | 淘宝 mtop descV8、京东 `api.m.jd.com/description/channel`、1688 描述页 HTML、拼多多与 Temu 页面 DOM |
+| 小红书商品数据 | 商城接口 `/api/store/jpd/edith/detail/h5/toc`（签名由页面 `window._webmsxyw` 提供） |
 
 ---
 
@@ -179,7 +180,8 @@
 | 抖音 | 平台不向网页开放商品数据：详情页对所有网页访问者均跳转 APP 扫码，接口需 `bdms` 风控签名，精选联盟后台需达人账号。插件在抖音页面不注入面板，仅提示原因 |
 | 拼多多 H5 主图 | 轮播仅渲染当前帧，SSR 只提供 1~2 张，其余位于加密接口中 |
 | 拼多多评价类型 | 该接口不返回星级，评价类型统一为「未标注」，好评率不可计算 |
-| 小红书与部分跨境站点 | 需登录态，部分站点反爬策略较强，尚未全部完成真机验证 |
+| 小红书 | 素材已真机跑通（标题/店铺/已售/规格/主图/详情图）；商品评价页面本身不展示，暂未支持 |
+| 部分跨境站点 | 反爬策略较强，尚未全部完成真机验证 |
 | 店铺榜单 | 展示页面可见的累计值；近 30 天聚合数据属服务端指标，不在网页端提供 |
 
 ---
