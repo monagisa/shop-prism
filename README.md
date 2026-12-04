@@ -125,6 +125,20 @@
 | 跨境 | Temu、eBay、Shopee、Lazada、Ozon、速卖通、阿里巴巴国际站、TikTok Shop |
 | 其他 | 纺织宝、3e3e、微商赢、慧聪，以及通用兜底规则 |
 
+### 商品列表面板
+
+搜索页、店铺页、类目页不是商品详情页，页面上的商品是几十张卡片而不是表格，
+所以单独用一套「链接反推卡片」的扫描逻辑（`source/adapters/list.js`）。
+
+| 平台 | 页面 |
+| --- | --- |
+| 1688 | `s.1688.com` 搜索页、`search.1688.com`、`1688.com/page/offerlist`、1688 首页 |
+| 淘宝 / 天猫 | `s.taobao.com/search`、店铺页 `search.htm` / `category.htm`、店铺首页 |
+| 京东 | `search.jd.com`、`list.jd.com`、`mall.jd.com` 店铺页 |
+
+能导出所选商品的 CSV（ID / 标题 / 价格 / 销量 / 店铺 / 主图 / 链接），也能打包下载所选商品的主图。
+只扫当前已渲染的卡片，不滚动页面；用户滚动加载更多后点面板上的「刷新」即可。
+
 评价、买家秀、店铺档案依赖平台登录态与对应接口，未登录时相关入口会给出提示。
 
 ### 数据面板
@@ -146,6 +160,7 @@
 | 完整评价 | 淘宝 `mtop.taobao.rate.detaillist.get`、京东 `club.jd.com`、1688 `mtop…queryItemRatedListV2`、拼多多 `GET /proxy/api/reviews/{id}/list` |
 | 详情图 | 淘宝 mtop descV8、京东 `api.m.jd.com/description/channel`、1688 描述页 HTML、拼多多与 Temu 页面 DOM |
 | 小红书商品数据 | 商城接口 `/api/store/jpd/edith/detail/h5/toc`（签名由页面 `window._webmsxyw` 提供） |
+| 列表页商品 | 页面 DOM：从商品详情链接往上找到卡片容器，再抽图/价/标题/销量/店铺 |
 
 ---
 

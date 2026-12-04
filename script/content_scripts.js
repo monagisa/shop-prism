@@ -244,6 +244,13 @@
     mountDataPanel(mod);
   };
 
+  /* 列表页（搜索页 / 店铺页 / 类目页）：商品不是 <table>，走卡片扫描 */
+  const mountList = async (mod) => {
+    await waitDOM();
+    const { mountListPanel } = await import(chrome.runtime.getURL('source/ui/listpanel.js'));
+    mountListPanel(mod);
+  };
+
   const mountDetail = async (mod) => {
     let adapter = null;
     try {
@@ -339,6 +346,13 @@
       CURRENT.mod = mod;
       bindBridge();
       await mountData(mod);
+      return;
+    }
+
+    if (mod.mode === 'list') {
+      CURRENT.mod = mod;
+      bindBridge();
+      await mountList(mod);
       return;
     }
 

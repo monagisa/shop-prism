@@ -1,0 +1,249 @@
+/**
+ * adapters/list.js —— 列表页商品卡片抽取（搜索页 / 店铺页 / 类目页）
+ *
+ * 这类页面和商品详情页完全不同：一屏几十个商品卡片，没有稳定的 id/class
+ * （1688 是 `feedCard--XJlQPZPE`、`gridCell--PjMmdJiZ` 这种构建哈希）。
+ *
+ * 所以不用选择器配置，改用「链接反推卡片」：
+ *   1. 找出所有指向商品详情的 <a>
+ *   2. 从每个 <a> 往上走，找到「内部只含这一个商品链接」的最大容器，就是卡片
+ *      （再往上会撞到整个列表容器，那里有几十个链接）
+ *   3. 从卡片里按启发式抽图 / 价 / 标题 / 销量 / 店铺
+ *
+ * 这套逻辑对 1688 / 淘宝 / 京东 通用，平台差异只在「商品 ID 怎么从 URL 里取」。
+ * 代价是依赖布局常识（图片是卡片里最大的那张、价格元素带 price 字样），
+ * 站点大改版时要回来调。
+ */
+
+const PLATFORMS = [
+  {
+    key: 'ali1688',
+    name: '1688',
+    idRe: /detail\.1688\.com\/offer\/(\d+)/,
+    picHost: /alicdn/i
+  },
+  {
+    key: 'jd',
+    name: '京东',
+    idRe: /item\.jd\.com\/(\d+)\.html/,
+    picHost: /360buyimg|jd\.com/i
+  },
+  {
+    key: 'taobao',
+    name: '淘宝/天猫',
+    idRe: /(?:item\.taobao\.com|detail\.tmall\.com|detail\.tmall\.hk|item\.taobao\.hk)\/[^\s"']*?[?&]id=(\d+)/,
+    picHost: /alicdn|taobaocdn/i
+  }
+];
+
+/** 按当前 host 选平台；选不到就返回 null（不认识的站不硬猜） */
+export function listPlatform(host = location.hostname) {
+  if (/1688\.com$/i.test(host)) return PLATFORMS[0];
+  if (/jd\.com$/i.test(host)) return PLATFORMS[1];
+  if (/(taobao|tmall)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host)) return PLATFORMS[2];
+  return null;
+}
+
+const txt = (el) => (el ? (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() : '');
+
+/** 懒加载的图：真实地址常在 data-* 里，src 只是占位 */
+const imgSrc = (i) => i.getAttribute('data-lazy-img')
+  || i.getAttribute('data-src')
+  || i.getAttribute('data-original')
+  || i.getAttribute('data-ks-lazyload')
+  || i.currentSrc
+  || i.src
+  || '';
+
+/**
+ * 列表页拿到的是缩略图，例如 1688：
+ *   …/O1CN01xxx_!!2217-0-cib.jpg_460x460q100.jpg_.webp
+ * 去掉 `_460x460q100.jpg_.webp` 这一段才是原图。淘宝同款后缀。
+ */
+function normalizeImg(u) {
+  let t = String(u || '').trim();
+  if (!t) return '';
+  if (t.startsWith('//')) t = 'https:' + t;
+  return t.replace(/(\.(?:jpg|jpeg|png|webp))_\d+x\d+[^/]*$/i, '$1');
+}
+
+/** 卡片里最大的那张图才是主图，其余是图标 / 店铺 logo / 活动角标 */
+function pickImg(card, picHost) {
+  const cands = [...card.querySelectorAll('img')]
+    .map((i) => {
+      const r = i.getBoundingClientRect();
+      return { src: imgSrc(i), w: r.width, h: r.height };
+    })
+    .filter((x) => x.src && x.w >= 40 && x.h >= 40);
+
+  if (!cands.length) return '';
+  /* 图床匹配的优先，再按面积排序——避免抓到 120×120 的店铺头像 */
+  cands.sort((a, b) => {
+    const pa = picHost && picHost.test(a.src) ? 1 : 0;
+    const pb = picHost && picHost.test(b.src) ? 1 : 0;
+    if (pa !== pb) return pb - pa;
+    return b.w * b.h - a.w * a.h;
+  });
+  return normalizeImg(cands[0].src);
+}
+
+/**
+ * 价格。这块两家的排法完全不同，但都能靠「按行切分」解掉：
+ *
+ *   1688：`¥` / `0` / `.83` / `运费3元`   → 三段拼起来是 0.83
+ *   淘宝：`¥` / `36` / `1000+人付款`      → 只取紧邻的那一段，后面是销量不能拼
+ *
+ * 所以规则是：找到 ¥ 所在行，把它后面**连续的纯数字行**拼起来，遇到非数字就停。
+ * 直接对整段文本跑正则必错——淘宝会得到 361000。
+ */
+function priceFrom(el) {
+  const parts = String(el.innerText || el.textContent || '')
+    .split(/\n+/).map((s) => s.trim()).filter(Boolean);
+
+  const i = parts.findIndex((p) => /[¥￥]/.test(p));
+  if (i < 0) {
+    /* 不含货币符号的容器：整段是纯数字才算价格 */
+    const t = parts.join('');
+    return /^\d+(?:\.\d+)?$/.test(t) ? t : '';
+  }
+
+  const same = parts[i].replace(/[¥￥]/g, '').trim();
+  let out = /^\d+(?:\.\d+)?$/.test(same) ? same : '';
+
+  for (let k = i + 1; k < parts.length && k <= i + 3; k++) {
+    if (/^\.?\d[\d.]*$/.test(parts[k])) out += parts[k];
+    else break;
+  }
+
+  if (out.startsWith('.')) out = '0' + out;
+  return /^\d/.test(out) ? out : '';
+}
+
+function pickPrice(card, text) {
+  /* 淘宝把整数和小数拆成两个 span：priceInt=14 / priceFloat=.4，
+     取任何一个都不完整，所以先拼这一对。 */
+  const intEl = card.querySelector('[class*="priceInt" i]');
+  if (intEl) {
+    const i = (intEl.textContent || '').trim();
+    const floatEl = card.querySelector('[class*="priceFloat" i]');
+    const f = floatEl ? (floatEl.textContent || '').trim() : '';
+    if (/^\d+$/.test(i)) {
+      const frac = /^\.?\d+$/.test(f) ? (f.startsWith('.') ? f : '.' + f) : '';
+      return i + frac;
+    }
+  }
+
+  const boxes = [...card.querySelectorAll('[class*="price" i]')]
+    .map((e) => ({ e, v: priceFrom(e), len: (e.innerText || '').length }))
+    .filter((x) => x.v);
+
+  /* 价格容器越短越可能是纯价格，长的往往混了销量/地区 */
+  boxes.sort((a, b) => a.len - b.len);
+
+  for (const b of boxes) {
+    if (b.v !== '0') return b.v;
+  }
+
+  /* 兜底：整张卡片按行再找一次 */
+  return priceFrom(card);
+}
+
+/** 销量：1688 是「已售1.0万+件」，淘宝是「1000+人付款」，京东是「已售 2000+」 */
+function pickSold(text) {
+  const m = text.match(/(?:已售|成交|销量)\s*([\d.]+\s*[万千]?\+?)/)
+    || text.match(/([\d.]+\s*[万千]?\+?)\s*(?:人付款|人收货|件|笔)/);
+  return m ? m[1].replace(/\s+/g, '') : '';
+}
+
+/**
+ * 店铺名。不能只认一个 class——1688 的卡片里同时有
+ *   sellerInformationRow（整行：「回头率70% 惠州市兴创源科技有限公司」）
+ *   sellerInformationText（纯店铺名）
+ * 取整行会把「回头率」带出来，所以要筛掉含百分号/纯数字/带图标的，
+ * 再从剩下的里挑最短的那个。
+ */
+function pickShop(card, text) {
+  const BAD = /进店|关注|收藏|客服|联系|逛逛|店铺首页/;
+
+  const cands = [...card.querySelectorAll('[class*="company" i], [class*="seller" i], [class*="shop" i]')]
+    .map((e) => ({ e, t: txt(e) }))
+    .filter((x) => {
+      if (!x.t || x.t.length < 2 || x.t.length > 40) return false;
+      if (x.t.includes('%')) return false;
+      if (/^[\d.\s]+$/.test(x.t)) return false;
+      if (BAD.test(x.t)) return false;
+      /* 淘宝卡片的「9年老店」「12年老店」是店铺标签，不是店名 */
+      if (/^\d+年(老店|店)$/.test(x.t)) return false;
+      if (x.e.querySelector('img')) return false;
+      return true;
+    });
+
+  cands.sort((a, b) => a.t.length - b.t.length);
+  if (cands.length) return cands[0].t;
+
+  /* 兜底：1688 老版卡片把店铺名排在「收藏」前面 */
+  const m = text.match(/([\u4e00-\u9fa5A-Za-z0-9（）()·]{2,30})\s*(?:收藏|进店)/);
+  return m ? m[1] : '';
+}
+
+/** 标题：优先 title/name 元素，其次 img[alt]，最后取卡片文本第一段 */
+function pickTitle(card, text) {
+  const el = card.querySelector('[class*="title" i], [class*="subject" i], [class*="name" i]');
+  const t = txt(el);
+  if (t && t.length >= 6) return t.slice(0, 120);
+
+  const alt = [...card.querySelectorAll('img[alt]')].map((i) => (i.alt || '').trim()).find((a) => a.length >= 6);
+  if (alt) return alt.slice(0, 120);
+
+  return text.slice(0, 120);
+}
+
+/** 从链接往上找卡片：内部商品链接数一旦 > 1 就说明越界了 */
+function cardOf(link, idRe) {
+  let cur = link;
+  let best = link;
+  for (let i = 0; i < 6 && cur; i++) {
+    const n = [...cur.querySelectorAll('a[href]')].filter((a) => idRe.test(a.href)).length;
+    if (n > 1) break;
+    best = cur;
+    cur = cur.parentElement;
+  }
+  return best;
+}
+
+/**
+ * 扫当前页面，返回商品数组。
+ * 只读 DOM，不滚动、不点击——用户自己滚到哪就扫到哪，和详情页采集的原则一致。
+ */
+export function scanList(platform = listPlatform()) {
+  if (!platform) return { platform: null, items: [] };
+
+  const seen = new Set();
+  const items = [];
+
+  const links = [...document.querySelectorAll('a[href]')]
+    .filter((a) => platform.idRe.test(a.href));
+
+  for (const a of links) {
+    const id = (a.href.match(platform.idRe) || [])[1];
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+
+    const card = cardOf(a, platform.idRe);
+    const text = txt(card);
+
+    items.push({
+      id,
+      url: a.href.split('#')[0],
+      img: pickImg(card, platform.picHost),
+      title: pickTitle(card, text),
+      price: pickPrice(card, text),
+      sold: pickSold(text),
+      shop: pickShop(card, text)
+    });
+  }
+
+  return { platform, items };
+}
+
+export const LIST_PLATFORMS = PLATFORMS;

@@ -9,6 +9,46 @@
  */
 
 export const MODULES = [
+  /* ------------------------------------------------------------------
+   * 列表页（搜索页 / 店铺页 / 类目页）——手加，不来自 worker.json
+   *
+   * 店透视把这类页面拆成 tb_shop / jd_shop / ali_homepage 三个模块，
+   * 抓的是商品卡片（主图/价格/销量/商品ID）。我们统一走 list 模式，
+   * 由一个通用适配器（adapters/list.js）按「链接反推卡片」处理。
+   *
+   * 必须排在最前面：下面 ali_detail / jd_detail / tb_detail 的 hosts
+   * 里也包含这些搜索页，先命中先用，排后面就会被详情页适配器吃掉。
+   * ------------------------------------------------------------------ */
+  {
+    name: "list_1688",
+    mode: "list",
+    adapter: "list",
+    hosts: ["//s.1688.com/", "//search.1688.com/", "1688.com/page/offerlist", "1688.com/page/index"]
+  },
+  {
+    name: "list_jd",
+    mode: "list",
+    adapter: "list",
+    hosts: ["//search.jd.com/", "//list.jd.com/", "//mall.jd.com/"]
+  },
+  {
+    name: "list_taobao",
+    mode: "list",
+    adapter: "list",
+    hosts: [
+      "//s.taobao.com/search", "//new-s.taobao.com/",
+      "tmall.com/search.htm", "taobao.com/search.htm",
+      "tmall.com/category.htm", "taobao.com/category.htm",
+      "tmall.com/category-", "taobao.com/category-",
+      ".tmall.com/shop/view_shop.htm?", ".taobao.com/shop/view_shop.htm?"
+    ]
+  },
+  {
+    name: "list_1688_home",
+    mode: "list",
+    adapter: "list",
+    hosts: ["https://www.1688.com/", "https://www.1688.com?"]
+  },
   {
     name: "douyin_detail",
     mode: "detail",
