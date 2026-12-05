@@ -29,6 +29,7 @@ const MOUNT = '.dts_jxlm_simi_wrap';
 
 /** Allegro（波兰） */
 const T_ALLEGRO = {
+  jumpType: '小天erp',
   hosts: ['allegro.pl'],
   rules: [
     {
@@ -75,6 +76,7 @@ const T_ALLEGRO = {
 
 /** 蝉妈妈（抖音数据分析） */
 const T_CHANMAMA = {
+  jumpType: '小天铺货',
   hosts: ['chanmama.com/promotionRank'],
   rules: [
     {
@@ -107,6 +109,7 @@ const TIKTOK_LINK = ["a[href*='/app/discover/tiktok/products/']"];
 const TIKTOK_TITLE = [...TIKTOK_LINK, "[class*='line-clamp']", "[class*='font-semibold']", 'td:first-child'];
 
 const T_TIKTOK = {
+  jumpType: '小天erp',
   hosts: ['tiktok.com'],
   rules: [
     {
@@ -168,6 +171,8 @@ const T_TIKTOK = {
 
 /** 飞瓜（抖音榜单） */
 const T_FEIGUA = {
+  jumpType: '小天铺货',
+  platform: 'dd',
   hosts: ['dy.feigua.cn'],
   rules: [{
     name: 'commonList',
@@ -185,6 +190,7 @@ const T_FEIGUA = {
 
 /** 美客多（Mercado Libre，拉美） */
 const T_MERCADOLIBRE = {
+  jumpType: '小天erp',
   hosts: ['mercadolibre.com', 'mercadolivre.com.br', 'mercadolibre.com.mx', 'mercadolibre.com.co', 'mercadolibre.com.ar', 'mercadolibre.cl'],
   rules: [
     {
@@ -235,6 +241,7 @@ const T_MERCADOLIBRE = {
 
 /** 剩余站点：反编译里由同一套 mounted 逻辑驱动，但规则表是空/通用，用兜底卡片规则 */
 const T_GENERIC = {
+  jumpType: '小天erp',
   hosts: ['52dsy.com', 'jp0663.com', 'chinagoods.com', 'yiwugo.com', 'vip.com', 'chuhaijiang.com', 'fastmoss.com', 'cc.oceanengine.com', 'pipiads.com', 'kalodata.com', 'shein.com'],
   rules: [{
     name: 'auto',
@@ -300,15 +307,52 @@ function pathMatch(pathname, regs) {
   return regs.some((re) => re.test(pathname));
 }
 
-/** 创建按钮（rr）——用原生 DOM，去掉 Vue 依赖 */
-function makeButton(imgSrc) {
+/* 反编译原文里的跳转表与默认配置（SimilarGoodsActionBtn.data） */
+const PAGE_URL_MAP = {
+  小天分销: 'https://ufuwu.1688.com/page/fuwu_work_isv_container.htm?appkey=5190416&',
+  小天铺货: 'https://puhuo.huitun.com/goods_restock?',
+  小天erp: 'https://xterp.huitun.com/product/stock/gather?tab=3&'
+};
+
+/**
+ * 按反编译的 handleLink() 拼 URL：
+ *   `${pageUrlMap[jumpUrlType]}itemUrls=${encodeURIComponent(img)}` +
+ *   (platform ? `&platform=${platform}` : '')
+ *
+ * 注意参数名是 itemUrls（复数），不是 imgUrl。
+ */
+export function buildJumpUrl(img, jumpType = '小天铺货', platform = '') {
+  if (!img || !PAGE_URL_MAP[jumpType]) return '';
+  const base = PAGE_URL_MAP[jumpType];
+  const url = base + 'itemUrls=' + encodeURIComponent(img);
+  return platform ? url + '&platform=' + encodeURIComponent(platform) : url;
+}
+
+/**
+ * 小天ERP：反编译里是打开一个「以图搜款」弹层（Ali1688SourceModal），
+ * 它依赖店透视后端 tzsapi.diantoushi.com，我们无法复刻。
+ * 降级为直接打开 ERP 页面并带上图地址——至少不丢数据。
+ */
+function openErp(img) {
+  const url = buildJumpUrl(img, '小天erp') || PAGE_URL_MAP.小天erp;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/**
+ * 创建按钮（rr / Oe）——用原生 DOM，去掉 Vue 依赖。
+ *
+ * jumpType:
+ *   小天铺货 / 小天分销 → window.open 跳转
+ *   小天erp            → 打开 ERP（原版是弹层，此处降级为跳转）
+ *
+ * platform: 原版只有飞瓜的按钮传 "dd"，其余为空（不拼 &platform=）。
+ */
+function makeButton(imgSrc, jumpType = '小天铺货', platform = '', btnText = '发布同款') {
   const a = document.createElement('a');
   a.className = MOUNT.slice(1);
-  a.href = 'https://puhuo.huitun.com/goods_restock?imgUrl=' + encodeURIComponent(imgSrc);
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
+  a.href = 'javascript:void(0)';
   a.title = '同款货源 · 一键铺货';
-  a.textContent = '同款';
+  a.textContent = btnText;
   Object.assign(a.style, {
     position: 'relative', zIndex: '10', marginTop: '5px',
     display: 'inline-flex', alignItems: 'center', gap: '3px',
@@ -317,6 +361,24 @@ function makeButton(imgSrc) {
     color: '#fff', fontSize: '12px', lineHeight: '18px',
     textDecoration: 'none', cursor: 'pointer', whiteSpace: 'nowrap'
   });
+
+  /* handleClick(e): stopPropagation + preventDefault + handleLink() */
+  a.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (jumpType === '小天erp') {
+      openErp(imgSrc);
+      return;
+    }
+    const url = buildJumpUrl(imgSrc, jumpType, platform);
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  });
+
+  /* 全局关闭：handleGlobalClose，任意实例关闭后所有按钮都隐藏 */
+  const onClose = () => { a.style.display = 'none'; };
+  window.addEventListener('dts-similar-goods-close', onClose);
+  if (window.__dtsSimilarGoodsClosed) onClose();
+
   return a;
 }
 
@@ -324,7 +386,7 @@ function makeButton(imgSrc) {
  * 卡片型挂载（or）
  * 对应反编译：groups.forEach → allOf(items) → 去重 → image → container → append
  */
-function mountGroups(rule) {
+function mountGroups(rule, jumpType, platform) {
   let count = 0;
   for (const g of rule.groups || []) {
     const cards = allOf(document, g.items);
@@ -348,7 +410,7 @@ function mountGroups(rule) {
         host = c;
       }
 
-      const btn = makeButton(src);
+      const btn = makeButton(src, jumpType, platform);
       if (g.mountStyle) Object.assign(btn.style, g.mountStyle);
       if (g.mountedAttr) card.setAttribute(g.mountedAttr, '1');
       host.appendChild(btn);
@@ -363,13 +425,13 @@ function mountGroups(rule) {
 }
 
 /** 详情型挂载（sr.detail）：标题旁边插按钮 */
-function mountDetail(rule) {
+function mountDetail(rule, jumpType, platform) {
   const t = rule.detail;
   if (!t || document.querySelector(MOUNT)) return 0;
   const title = firstOf(document, t.title || []);
   const src = imgUrl(firstOf(document, t.image || []));
   if (!title || !src) return 0;
-  const btn = makeButton(src);
+  const btn = makeButton(src, jumpType, platform);
   Object.assign(btn.style, { marginLeft: '10px', marginRight: '10px', height: '20px' });
   title.appendChild(btn);
   return 1;
@@ -386,7 +448,9 @@ export function runSimilar() {
       if (!hostMatch(host, href, table.hosts)) continue;
       for (const rule of table.rules) {
         if (!pathMatch(path, rule.path)) continue;
-        total += rule.detail ? mountDetail(rule) : mountGroups(rule);
+        total += rule.detail
+          ? mountDetail(rule, table.jumpType, table.platform)
+          : mountGroups(rule, table.jumpType, table.platform);
       }
     }
     return total;

@@ -153,6 +153,8 @@
 照店透视 AllTrigger 模块的 21 组 `selectorGroups` 完整移植（`source/adapters/similar.js`）。
 在支持平台的搜索页 / 列表页 / 详情页商品卡片上挂一个「同款」按钮，点击跳小天铺货。
 规则覆盖 Allegro、蝉妈妈、TikTok Shop 达人后台、飞瓜、美客多，另有通用兜底。
+跳转参数与反编译原文一致：`itemUrls=<图片URL>`，飞瓜另带 `&platform=dd`；
+三种跳转类型（小天分销 / 小天铺货 / 小天ERP）都实现了。
 异步渲染的站点由 MutationObserver 自动补挂。这个按钮与素材采集完全独立。
 
 ### 统一商品模型
@@ -166,9 +168,19 @@ skus: [{skuId, price, stock, imageUrl, specs:[{name, values}]}]
 mainImages / detailImages / min_price / max_price / sale_region
 ```
 
-对老模板站点（页面有 `#data-show[data-product_id]`）会调
-`/default/product/show_info` 与 `get_description` 拿结构化数据；
-拿不到时退回纯 DOM。新版 17zwd 已移除 `#data-show`，走 DOM 兜底。
+接口采集（`source/adapters/collectors.js`）按反编译原文实现了 4 个独立采集器：
+
+| 平台 | 接口 | 鉴权 |
+| --- | --- | --- |
+| 59货源 | `POST api.59ds.com/api/ware/info/` | `Admin-Token` |
+| 找家纺 | `api.zhaojiafang.com/v1/goods/goodsdetailnew/<id>` | MD5 签名（固定盐） |
+| 苏宁易购 | `icps.suning.com/.../getAllPriceFourPage/...` JSONP | 页面内嵌 config |
+| 当当网 | `product.dangdang.com/index.php?r=callback/...` JSONP | 页面内嵌 `prodSpuInfo` |
+
+另有 17zwd 老模板的 `show_info` + `get_description`（需 `#data-show`）。
+全部输出同一份模型；接口不可用（未登录 / WAF）时退回纯 DOM。
+
+新版 17zwd 已移除 `#data-show`，走 DOM 兜底。
 
 评价、买家秀、店铺档案依赖平台登录态与对应接口，未登录时相关入口会给出提示。
 

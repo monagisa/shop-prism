@@ -15,6 +15,7 @@
  */
 import { makeAdapter } from './_generic.js';
 import { finalizeProduct, collectLegacy17 } from './model.js';
+import { collectByApi } from './collectors.js';
 import { formatPicUrl } from '../core/util.js';
 
 /** 批发站图床归一化：`_100x100.jpg`、`!q50.jpg` 这类后缀去掉才是原图 */
@@ -280,7 +281,10 @@ function toModel(domItem) {
  */
 async function collectApi() {
   const label = (CFG.find((c) => { try { return c.match.test(location.hostname); } catch (e) { return false; } }) || {}).label || '';
-  const m = await collectLegacy17(location.href, label);
+  /* 四家 REST 采集器优先（59ds / 找家纺 / 苏宁 / 当当）；
+     没有或失败再退回 17zwd 老模板的 #data-show 接口 */
+  let m = await collectByApi(location.href);
+  if (!m) m = await collectLegacy17(location.href, label);
   if (!m) return null;
   return {
     title: m.title,

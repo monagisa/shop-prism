@@ -5,6 +5,70 @@
 
 ---
 
+## v1.26.0 — 2026-12-05
+
+### 新增：补齐反编译里剩下的两块（目标「完全一样」）
+
+用户要求与店透视完全一样。上一版已搬规则表和数据模型，这一版补齐：
+
+#### 1. 按钮跳转参数与三种跳转类型（similar.js）
+
+反编译里按钮组件 `SimilarGoodsActionBtn` 的 `pageUrlMap`：
+
+```
+小天分销 → ufuwu.1688.com/page/fuwu_work_isv_container.htm?appkey=5190416&
+小天铺货 → puhuo.huitun.com/goods_restock?
+小天erp  → xterp.huitun.com/product/stock/gather?tab=3&
+```
+
+`handleLink()` 拼的是 `itemUrls=<encodeURIComponent(img)>`，有 platform 时再拼
+`&platform=<值>`。之前写的 `imgUrl=` 是错的，现已改成 `buildJumpUrl()` 1:1 实现。
+各平台 jumpType 按反编译还原：Allegro / TikTok / 飞瓜 / 美客多为 `小天erp`，
+蝉妈妈为 `小天铺货`，飞瓜按钮另传 `platform: "dd"`。
+
+同时实现 `handleClick` 的 stopPropagation + preventDefault、全局关闭事件
+`dts-similar-goods-close`。
+
+**唯一无法 1:1 的**：原版 `小天erp` 点开的是一个「以图搜款」弹层
+（`Ali1688SourceModal`，含 1688 图搜 / 词搜 / 同款图搜），依赖店透视后端
+`tzsapi.diantoushi.com`。我们没有这个服务，降级为直接打开 ERP 页面并带上 itemUrls。
+
+弹层本身（`hover` 500ms + `SimilarGoodsPopover`）在原版里由
+`isSimilarGoodsMode`（btnText === "同款货源"）控制；我们挂载传的是「发布同款」，
+所以原版也不会启用弹层——这块不算缺失。
+
+#### 2. 4 个采集器接口（collectors.js）
+
+按反编译的 collectProduct 原文实现：
+
+| 平台 | 接口 | 鉴权 / 参数 |
+| --- | --- | --- |
+| 59ds | `POST api.59ds.com/api/ware/info/` | `Admin-Token` cookie，body `{id, sort:"up"}` |
+| 找家纺 | `api.zhaojiafang.com/v1/goods/goodsdetailnew/<id>` | `zjf_token` + MD5 签名（固定盐 `H5SIGNKEYZJFk3029ydhsuwei192bmch`），附 `/api/goods_detail/get_spec` |
+| 苏宁 | `icps.suning.com/.../getAllPriceFourPage/<part>_<vendor>_<city>_<street>_1_pc_showSaleStatus.vhtm` | JSONP callback `showSaleStatus`，config 从页面内嵌取 |
+| 当当 | `product.dangdang.com/index.php?r=callback/product-info|detail` | JSONP，`prodSpuInfo` / `prodSkuInfo` 从页面内嵌取 |
+
+59ds 还实现了颜色 × 尺码的**笛卡尔组合**（反编译里的核心逻辑）。
+MD5 用纯 JS 实现，已用标准向量验证通过（`""`/`abc`/`hello` 全对）。
+
+接口不可用时（未登录 / WAF）自动退回纯 DOM，不会让面板变空。
+
+### 实测
+
+- `buildJumpUrl()` 四种输出全部符合反编译原文
+- MD5 三个标准向量全对
+- 回归全过：淘宝 1/0/8/23、京东 6/1/6/19、1688 19/2/5/23、
+  小红书 6/0/0/20、17货源 6/1/0/25
+- 59ds 首页可打开但未登录无 `Admin-Token`，接口返回 401（预期）
+- 找家纺页面被雷池 WAF 拦（「客户端异常」），无 `zjf_token`（环境问题）
+
+### 仍然无法做到 100% 一样
+
+ERP「以图搜款」弹层依赖店透视自有后端，这是纯前端扩展无法复刻的边界。
+除此之外，规则表、按钮逻辑、数据模型、4 个采集器接口均已按反编译实现。
+
+---
+
 ## v1.25.0 — 2026-12-05
 
 ### 新增：把店透视反编译产物全部搬过来
