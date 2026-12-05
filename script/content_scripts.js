@@ -368,5 +368,19 @@
     await mountDetail(mod);
   };
 
+  /* 「同款货源」按钮：照店透视 AllTrigger 的 21 组规则挂载。
+     与面板完全独立，失败不影响采集。document_start 时 body 还没建好，必须等 DOM ready。 */
+  const mountSimilar = async () => {
+    try {
+      const { watchSimilar } = await import(chrome.runtime.getURL('source/adapters/similar.js'));
+      watchSimilar();
+    } catch (e) { /* 同款按钮失败不影响面板 */ }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountSimilar, { once: true });
+  } else {
+    mountSimilar();
+  }
+
   boot().catch((e) => console.warn('[ShopPrism] boot failed:', e));
 })();

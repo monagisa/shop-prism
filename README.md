@@ -148,6 +148,28 @@
 能导出所选商品的 CSV（ID / 标题 / 价格 / 销量 / 店铺 / 主图 / 链接），也能打包下载所选商品的主图。
 只扫当前已渲染的卡片，不滚动页面；用户滚动加载更多后点面板上的「刷新」即可。
 
+### 同款货源按钮
+
+照店透视 AllTrigger 模块的 21 组 `selectorGroups` 完整移植（`source/adapters/similar.js`）。
+在支持平台的搜索页 / 列表页 / 详情页商品卡片上挂一个「同款」按钮，点击跳小天铺货。
+规则覆盖 Allegro、蝉妈妈、TikTok Shop 达人后台、飞瓜、美客多，另有通用兜底。
+异步渲染的站点由 MutationObserver 自动补挂。这个按钮与素材采集完全独立。
+
+### 统一商品模型
+
+国内批发适配器额外输出 `product` 字段（`source/adapters/model.js`），结构与店透视一致：
+
+```
+productId / productUrl / title / sellerName / categoryId / categoryNamePath
+attributes: [{name, values}]
+skus: [{skuId, price, stock, imageUrl, specs:[{name, values}]}]
+mainImages / detailImages / min_price / max_price / sale_region
+```
+
+对老模板站点（页面有 `#data-show[data-product_id]`）会调
+`/default/product/show_info` 与 `get_description` 拿结构化数据；
+拿不到时退回纯 DOM。新版 17zwd 已移除 `#data-show`，走 DOM 兜底。
+
 评价、买家秀、店铺档案依赖平台登录态与对应接口，未登录时相关入口会给出提示。
 
 ### 数据面板

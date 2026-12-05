@@ -14,6 +14,7 @@
  *   - 它的 skus 是按颜色/尺码的笛卡尔组合，我们只取参数表（`pairs`）
  */
 import { makeAdapter } from './_generic.js';
+import { finalizeProduct, collectLegacy17 } from './model.js';
 import { formatPicUrl } from '../core/util.js';
 
 /** 批发站图床归一化：`_100x100.jpg`、`!q50.jpg` 这类后缀去掉才是原图 */
@@ -233,8 +234,71 @@ const CFG = [
   }
 ];
 
-/** 一次性生成全部适配器 */
-export const DOMESTIC_ADAPTERS = CFG.map((c) => makeAdapter(c));
+/**
+ * 把 DOM 采集结果转成店透视统一模型（model.js）。
+ *
+ * 纯 DOM 拿不到接口里的 skuInfo 价格/库存，所以：
+ *   - skuInfo 用规格图 + 参数表拼一份最小结构
+ *   - 顶层卖价/价格区间从 domItem.price 解析
+ * 这样 product 对象的字段名和结构与店透视一致，调用方无需分支。
+ */
+function toModel(domItem) {
+  /* 老模板接口拿到的是完整模型，直接返回 */
+  if (domItem.__model) return domItem.__model;
+
+  const raw = {
+    product_id: domItem.itemId,
+    name: domItem.title,
+    productUrl: location.href.split('#')[0],
+    sellerName: domItem.shopName,
+    categoryNamePath: domItem.category,
+    mainImages: domItem.images || [],
+    detailImages: domItem.descImages || [],
+    skuInfo: (domItem.skus || []).map((s) => ({
+      id: s.name,
+      price: { price_str: '' },
+      image: s.url
+    })),
+    attributes: (domItem.pairs || []).map((p) => ({ name: p.name, values: [p.value] })),
+    sale_region: 'CN'
+  };
+  const model = finalizeProduct(raw, '', 'CNY', wslPic);
+
+  /* DOM 层能拿到价格：覆盖接口拿不到的 min/max */
+  const priceNums = String(domItem.price || '').match(/\d+(?:\.\d+)?/g);
+  if (priceNums && priceNums.length) {
+    const nums = priceNums.map(Number);
+    model.min_price = { currency: 'CNY', price: Math.min(...nums).toFixed(2) };
+    model.max_price = { currency: 'CNY', price: Math.max(...nums).toFixed(2) };
+  }
+  return model;
+}
+
+/**
+ * 老模板接口采集：只在 #data-show 存在时生效。
+ * 把店透视的 product 对象转成 _generic 期望的 pageItem 结构。
+ */
+async function collectApi() {
+  const label = (CFG.find((c) => { try { return c.match.test(location.hostname); } catch (e) { return false; } }) || {}).label || '';
+  const m = await collectLegacy17(location.href, label);
+  if (!m) return null;
+  return {
+    title: m.title,
+    shopName: m.sellerName,
+    images: m.mainImages,
+    imageList: m.mainImages,
+    descImages: m.detailImages,
+    skuInfo: m.skus,
+    attributes: m.attributes,
+    categoryNamePath: m.categoryNamePath,
+    productId: m.productId,
+    /* 让 toModel 直接用接口结果，不再从 DOM 拼 */
+    __model: m
+  };
+}
+
+/** 一次性生成全部适配器（统一注入 toModel / collectApi） */
+export const DOMESTIC_ADAPTERS = CFG.map((c) => makeAdapter({ ...c, toModel, collectApi }));
 
 /**
  * 按当前 host 选一个。

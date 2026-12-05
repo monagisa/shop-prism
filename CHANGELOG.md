@@ -5,6 +5,72 @@
 
 ---
 
+## v1.25.0 — 2026-12-05
+
+### 新增：把店透视反编译产物全部搬过来
+
+用户要求「全搬」。上一版只借用了选择器，这一版把另外两套也实现了：
+
+#### 1. 21 组 selectorGroups → 同款货源按钮（`source/adapters/similar.js`）
+
+照 AllTrigger 模块逐字移植规则：Allegro（home/list/detail）、蝉妈妈（goodsLibrary /
+douyinSaleRank）、TikTok Shop 达人后台（productTable / shopProductTable /
+dashboardProduct / ads）、飞瓜（commonList）、美客多（home/list/detail），
+另有通用兜底表。共 6 张平台表 / 13 组 items 规则 / 2 个 detail 规则。
+
+挂载引擎对齐反编译里的 `or()` / `sr.detail` / `cr()`：
+- `firstOf` / `allOf` 对应 `we.g` / `we.h`（多选择器取首 / 去重 querySelectorAll）
+- `imgUrl` 对应 `ir()`（srcset 取第一个候选）
+- 去重靠 `.dts_jxlm_simi_wrap`（老站点另有 `mountedAttr`）
+- `useContainerParent` / `useCardFallback` / `raiseContainerLayer` / `mountSelf` / `mountStyle` 全部实现
+- MutationObserver 补挂异步渲染（防抖 400ms）
+
+按钮跳 `puhuo.huitun.com/goods_restock?imgUrl=…`，和店透视的「发布同款」一致。
+
+#### 2. 统一商品模型（`source/adapters/model.js`）
+
+1:1 实现反编译里的 6 个函数：
+- `finalizeProduct` ← `_0x15773d`（校验 + min/max price）
+- `normalizeSku` ← `_0x2600c0`（skuId/price/stock/imageUrl/specs）
+- `normalizeAttributes` ← `_0x280001`（同名合并 values、品牌补进属性）
+- `categoryPath` ← `_0x4131`（显式 → 「类型」属性 → categories 拼接）
+- `categoryId` ← `_0x58dd34`
+- `stripUndefined` ← `_0x15c75d`（递归去 undefined）
+
+输出结构完全对齐：`{productId, productUrl, title, sellerName, categoryId,
+categoryNamePath, attributes, skus, mainImages, detailImages, min_price, max_price,
+sale_region}`。`_generic.js` 新增 `cfg.toModel` / `cfg.collectApi` 两个钩子，
+只有 domestic 适配器会触发，其它平台返回 `product: undefined`。
+
+#### 3. 老模板接口采集
+
+`collectLegacy17()` 实现 `#data-show[data-product_id]` →
+`/default/product/show_info` + `/default/product/get_description` 的完整链路：
+cookie 用后台 `GetCookie` 取 `user_user_id` / `user_hash`（HttpOnly 也能拿到），
+请求走后台 `FetchRequest`（带登录态），`ph` 取 `data-hash`。
+新版 17zwd 已移除 `#data-show`（实测：页面 49 万字符里无 data-show / data-product_id），
+所以自动退回 DOM 兜底——不是漏做，是站点改版了。
+
+### 实测
+
+统一模型单元测试（`node` 直接跑纯函数）：
+同名属性合并、品牌补进属性、SKU 带 specs、`¥12.50`/`¥18.00` 解析、
+min/max price、去 undefined —— 全部符合店透视结构。
+
+按钮规则结构校验：6 张表 / 13 组 items / 2 个 detail / observer 挂载。
+真机上没有可访问的 Allegro / 美客多 / 蝉妈妈 / TikTok 后台，这部分只做了结构校验。
+
+回归全过：
+淘宝 1/0/8/23、京东 6/1/6/19、1688 19/2/5/23、小红书 6/0/0/20、
+17货源 6/1/0/25、1688 列表页 58 个商品。
+
+### 未验证
+
+Allegro / 蝉妈妈 / TikTok 后台 / 飞瓜 / 美客多本机均打不开或需登录，
+按钮规则照反编译原文移植但未真机调过。
+
+---
+
 ## v1.24.0 — 2026-12-05
 
 ### 新增

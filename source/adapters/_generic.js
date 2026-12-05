@@ -343,8 +343,14 @@ export function makeAdapter(cfg) {
     prepareDesc: cfg.prepareDesc || null,
 
     async extract() {
+      /* 老模板站点（#data-show）优先走接口拿结构化数据；拿不到就继续走 DOM */
+      let apiItem = null;
+      if (cfg.collectApi) {
+        try { apiItem = await cfg.collectApi(); } catch (e) { apiItem = null; }
+      }
+
       const data = pageDataList();
-      let pageItem = null;
+      let pageItem = apiItem || null;
       if (cfg.pageItem) {
         for (const d of data) {
           pageItem = deepFind(d, cfg.pageItem);
@@ -363,7 +369,9 @@ export function makeAdapter(cfg) {
 
       const skus = itemsFromBoxes(cfg.skuImgs || [], picFn);
 
-      let descImages = imgsFromBoxes(cfg.descBoxes || [], picFn);
+      let descImages = (pageItem && Array.isArray(pageItem.descImages) && pageItem.descImages.length)
+        ? uniq(pageItem.descImages.map(picFn))
+        : imgsFromBoxes(cfg.descBoxes || [], picFn);
       if (!descImages.length && cfg.descUrl) {
         /* descUrl 允许返回 Promise（比如要先去主世界取页面变量） */
         let du = '';
@@ -373,22 +381,38 @@ export function makeAdapter(cfg) {
       descImages = filterHost(descImages);
 
       const pairs = pairsFromDom(cfg.skuPairs || []);
-
-      return {
-        platform: this.platformName(),
+      const domItem = {
         itemId,
         title: pickLine(cfg.title || [], 120) || (pageItem && (pageItem.title || pageItem.name)) || document.title.replace(/[-|].*$/, '').trim(),
         shopName: pickLine(cfg.shopName || [], 60) || (pageItem && pageItem.shopName) || '',
         price: cleanPrice(pickText(cfg.price || [], 40)) || '',
         sales: pickText(cfg.sales || [], 40) || '',
         category: pickText(cfg.category || [], 120) || '',
+        images,
+        videos: uniq(allVideos),
+        skus,
+        descImages,
+        pairs,
+        __model: pageItem && pageItem.__model ? pageItem.__model : null
+      };
+
+      return {
+        platform: this.platformName(),
+        itemId,
+        title: domItem.title,
+        shopName: domItem.shopName,
+        price: domItem.price,
+        sales: domItem.sales,
+        category: domItem.category,
         pairs,
         url: location.href.split('#')[0],
         images,
         videos: uniq(allVideos),
         skus,
         descImages,
-        extra: buildExtra(cfg, pairs)
+        extra: buildExtra(cfg, pairs),
+        /* 店透视统一模型：只有 domestic 适配器传了 toModel，其它平台为 undefined */
+        product: cfg.toModel ? cfg.toModel(domItem) : undefined
       };
     }
   };
