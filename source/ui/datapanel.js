@@ -11,6 +11,7 @@
  *   · 刷新重新扫描
  */
 import { callBackground } from '../core/util.js';
+import { downloadXlsx } from '../core/xlsx.js';
 
 const CSS_ID = 'sp_data_css';
 const ROOT_ID = 'dts_item';
@@ -231,6 +232,7 @@ export function mountDataPanel(mod) {
         ${total ? `
           <div class="spd-all">
             <button class="spd-btn pri act-all-csv">全部导出 CSV</button>
+            <button class="spd-btn act-all-xlsx">全部导出 xlsx</button>
             <button class="spd-btn act-all-copy">全部复制</button>
           </div>` : ''}
         ${total ? state.tables.map((t, i) => `
@@ -257,6 +259,8 @@ export function mountDataPanel(mod) {
 
     const allCsv = root.querySelector('.act-all-csv');
     if (allCsv) allCsv.onclick = () => exportAll();
+    const allXlsx = root.querySelector('.act-all-xlsx');
+    if (allXlsx) allXlsx.onclick = () => exportAllXlsx();
     const allCopy = root.querySelector('.act-all-copy');
     if (allCopy) allCopy.onclick = () => copyText(
       state.tables.map((t) => `# ${t.label}\n${toTsv(t.rows)}`).join('\n\n'),
@@ -286,6 +290,19 @@ export function mountDataPanel(mod) {
       t.rows.forEach((r) => merged.push(r));
     });
     downloadCsv(merged, sanitize(pageName) + '_全部表格');
+  }
+
+  function exportAllXlsx() {
+    if (!state.tables.length) return;
+    /* xlsx 单表直接导出；多表按第一张表导出（xlsx 规范里一表一 sheet，
+       这里保持简单：只导当前最大的表，避免把不同结构的表混在一起） */
+    const t = state.tables.length === 1
+      ? state.tables[0]
+      : state.tables.reduce((a, b) => (b.rows.length > a.rows.length ? b : a));
+    const name = `${sanitize(t.label)}_${stamp()}.xlsx`;
+    downloadXlsx(t.rows[0] || [], t.rows.slice(1), name)
+      .then(() => tip(`已导出 ${t.rows.length} 行`, 'success'))
+      .catch((e) => tip('导出失败：' + ((e && e.message) || e), 'error', 2400));
   }
 
   function scan() {

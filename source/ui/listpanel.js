@@ -11,8 +11,9 @@
  *   · 点标题打开商品详情页
  *   · 手动刷新（用户滚动加载更多后点一下）
  */
-import { scanList } from '../adapters/list.js';
+import { scanList, isOrderPage } from '../adapters/list.js';
 import { downloadText, downloadFiles, safePath } from '../core/downloader.js';
+import { downloadXlsx } from '../core/xlsx.js';
 
 const CSS_ID = 'sp_list_css';
 const ROOT_ID = 'dts_item';
@@ -120,8 +121,10 @@ function refresh(root) {
 function updateBar(root) {
   const n = state.checked.size;
   const btnCsv = root.querySelector('[data-act="csv"]');
+  const btnXlsx = root.querySelector('[data-act="xlsx"]');
   const btnImg = root.querySelector('[data-act="img"]');
   if (btnCsv) { btnCsv.disabled = !n; btnCsv.textContent = n ? `导出 CSV (${n})` : '导出 CSV'; }
+  if (btnXlsx) { btnXlsx.disabled = !n; btnXlsx.textContent = n ? `导出 xlsx (${n})` : '导出 xlsx'; }
   if (btnImg) { btnImg.disabled = !n; btnImg.textContent = n ? `下载主图 (${n})` : '下载主图'; }
   const all = root.querySelector('[data-act="all"]');
   if (all) all.checked = n > 0 && n === state.items.length;
@@ -150,7 +153,7 @@ export function mountListPanel(mod) {
   root.className = 'spl-wrap';
   root.innerHTML = `
     <div class="spl-top">
-      <span class="spl-title">商品列表</span>
+      <span class="spl-title">${isOrderPage() ? '订单商品' : '商品列表'}</span>
       <span class="spl-count">扫描中…</span>
       <span class="spl-sp"></span>
       <button class="spl-btn" data-act="refresh">刷新</button>
@@ -159,6 +162,7 @@ export function mountListPanel(mod) {
     <div class="spl-bar">
       <label><input type="checkbox" data-act="all" /> 全选</label>
       <button class="spl-btn" data-act="csv" disabled>导出 CSV</button>
+      <button class="spl-btn" data-act="xlsx" disabled>导出 xlsx</button>
       <button class="spl-btn primary" data-act="img" disabled>下载主图</button>
     </div>
     <div class="spl-list"></div>
@@ -201,9 +205,25 @@ export function mountListPanel(mod) {
 
     if (t.matches('[data-act="csv"]')) {
       if (!picked.length) return;
-      const name = `商品列表_${state.platform ? state.platform.name : '未知'}_${picked.length}条.csv`;
+      const name = `${isOrderPage() ? '订单商品' : '商品列表'}_${state.platform ? state.platform.name : '未知'}_${picked.length}条.csv`;
       try {
         await downloadText(csvOf(picked), name, 'text/csv;charset=utf-8');
+        tip(`已导出 ${picked.length} 条`);
+      } catch (e) {
+        tip('导出失败：' + ((e && e.message) || e), 'error');
+      }
+      return;
+    }
+
+    if (t.matches('[data-act="xlsx"]')) {
+      if (!picked.length) return;
+      const name = `${isOrderPage() ? '订单商品' : '商品列表'}_${state.platform ? state.platform.name : '未知'}_${picked.length}条.xlsx`;
+      try {
+        const head = ['序号', '商品ID', '标题', '价格', '销量', '店铺', '主图', '链接'];
+        const rows = picked.map((it, i) => [
+          i + 1, it.id, it.title, it.price, it.sold, it.shop, it.img, it.url
+        ]);
+        await downloadXlsx(head, rows, name);
         tip(`已导出 ${picked.length} 条`);
       } catch (e) {
         tip('导出失败：' + ((e && e.message) || e), 'error');

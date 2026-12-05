@@ -38,10 +38,18 @@ const PLATFORMS = [
 
 /** 按当前 host 选平台；选不到就返回 null（不认识的站不硬猜） */
 export function listPlatform(host = location.hostname) {
+  /* 订单页：链接结构和搜索页同源（淘宝订单指向 item.taobao.com?id=，
+     1688 订单指向 detail.1688.com/offer/n），所以复用同一套平台配置。
+     额外传 order: true 让面板标题显示「订单商品」。 */
   if (/1688\.com$/i.test(host)) return PLATFORMS[0];
   if (/jd\.com$/i.test(host)) return PLATFORMS[1];
   if (/(taobao|tmall)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host)) return PLATFORMS[2];
   return null;
+}
+
+/** 是否订单页：用于面板标题与提示文案 */
+export function isOrderPage() {
+  return /(?:trade\.taobao\.com\/trade\/itemlist|order\.1688\.com\/order|trade\.1688\.com\/order|order\.jd\.com)/i.test(location.href);
 }
 
 const txt = (el) => (el ? (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() : '');

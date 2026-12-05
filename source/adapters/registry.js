@@ -10,6 +10,29 @@
 
 export const MODULES = [
   /* ------------------------------------------------------------------
+   * 订单页商品卡片——手加
+   *
+   * 店透视 tb_trade 抓订单商品（ID/名称/价格/图片/时间），支持时间筛选。
+   * 我们的数据面板只扫 <table>，订单列表是 div 卡片 → 永远 0 张表。
+   * 这里改用 list 模式复用「链接反推卡片」扫描器。
+   *
+   * 必须排在最前：ali_detail 的 hosts 里含 order.1688.com，
+   * tb_trade 的 hosts 里含 trade.taobao.com，排在后面会被它们抢走。
+   * ------------------------------------------------------------------ */
+  {
+    name: "order_taobao",
+    mode: "list",
+    adapter: "list",
+    hosts: ["//trade.taobao.com/trade/itemlist", "//buyertrade.taobao.com/trade/itemlist"]
+  },
+  {
+    name: "order_1688",
+    mode: "list",
+    adapter: "list",
+    hosts: ["//order.1688.com/order/", "//trade.1688.com/order/"]
+  },
+
+  /* ------------------------------------------------------------------
    * 国内批发 / 垂类电商——手加，不来自 worker.json
    *
    * 店透视 other_platform_detail 里有一批独立采集器（新款网/聚衣网/找家纺/

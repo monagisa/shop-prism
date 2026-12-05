@@ -145,8 +145,11 @@
 | 淘宝 / 天猫 | `s.taobao.com/search`、店铺页 `search.htm` / `category.htm`、店铺首页 |
 | 京东 | `search.jd.com`、`list.jd.com`、`mall.jd.com` 店铺页 |
 
-能导出所选商品的 CSV（ID / 标题 / 价格 / 销量 / 店铺 / 主图 / 链接），也能打包下载所选商品的主图。
+能导出所选商品的 CSV 或 xlsx（ID / 标题 / 价格 / 销量 / 店铺 / 主图 / 链接），也能打包下载所选商品的主图。
 只扫当前已渲染的卡片，不滚动页面；用户滚动加载更多后点面板上的「刷新」即可。
+
+订单页（`trade.taobao.com/trade/itemlist`、`order.1688.com/order/`）走同一套扫描器，
+只是面板标题换成「订单商品」——订单列表同样是 div 卡片，数据面板的 `<table>` 扫描拿不到。
 
 ### 同款货源按钮
 
@@ -205,6 +208,7 @@ mainImages / detailImages / min_price / max_price / sale_region
 | 小红书商品数据 | 商城接口 `/api/store/jpd/edith/detail/h5/toc`（签名由页面 `window._webmsxyw` 提供） |
 | 列表页商品 | 页面 DOM：从商品详情链接往上找到卡片容器，再抽图/价/标题/销量/店铺 |
 | 规格 / 发货地 / 货号 | 参数表 `<tr>/<dt>/<li>` 与图标标签式 `<i>发货</i><div>…</div>`（`fieldByLabel`） |
+| xlsx 导出 | `core/xlsx.js` 自写 OOXML，复用 zip.js 打包，无需 SheetJS |
 
 ---
 
