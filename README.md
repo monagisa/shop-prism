@@ -111,7 +111,7 @@
 
 ## 支持平台
 
-素材面板与数据面板的路由由 `source/adapters/registry.js` 统一管理（41 条规则，覆盖 270 个 host 片段）。
+素材面板与数据面板的路由由 `source/adapters/registry.js` 统一管理（49 条规则，覆盖 285 个 host 片段）。
 
 ### 素材面板
 
@@ -123,7 +123,16 @@
 | 拼多多 | `mobile.yangkeduo.com/goods.html?goods_id=…`、`pifa.pinduoduo.com/goods/<ID>` |
 | 小红书 | `www.xiaohongshu.com/goods-detail/<ID>` |
 | 跨境 | Temu、eBay、Shopee、Lazada、Ozon、速卖通、阿里巴巴国际站、TikTok Shop |
+| 国内批发 / 垂类 | 17货源（17zwd）、聚衣网、新款网、找家纺、苏宁易购、当当网、59货源、童商网、唯品会、义乌购、义乌小商品城 |
 | 其他 | 纺织宝、3e3e、微商赢、慧聪，以及通用兜底规则 |
+
+国内批发 / 垂类站点由 `source/adapters/domestic.js` 统一处理（一张配置表，按 host 选规则）。
+规则参考店透视 `other_platform_detail` 模块的采集器逐站核对后用我们的格式重写；
+纯 DOM 解析，不依赖它的 `#data-show[data-product_id]` 和 `/default/product/show_info` 接口，
+因此不需要登录态与 cookie，代价是没有它的颜色/尺码 SKU 笛卡尔组合（我们只取参数表 `pairs`）。
+
+已真机跑通：17货源（6 主图 / 25 详情图 / 标题 / 店铺 / 发货地 / 价格区间）。
+苏宁、当当、找家纺因登录态 / 滑动验证 / 雷池 WAF，本机未能验证。
 
 ### 商品列表面板
 
@@ -161,6 +170,7 @@
 | 详情图 | 淘宝 mtop descV8、京东 `api.m.jd.com/description/channel`、1688 描述页 HTML、拼多多与 Temu 页面 DOM |
 | 小红书商品数据 | 商城接口 `/api/store/jpd/edith/detail/h5/toc`（签名由页面 `window._webmsxyw` 提供） |
 | 列表页商品 | 页面 DOM：从商品详情链接往上找到卡片容器，再抽图/价/标题/销量/店铺 |
+| 规格 / 发货地 / 货号 | 参数表 `<tr>/<dt>/<li>` 与图标标签式 `<i>发货</i><div>…</div>`（`fieldByLabel`） |
 
 ---
 

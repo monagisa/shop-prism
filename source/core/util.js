@@ -40,6 +40,34 @@ export function textOf(el, maxLen = 500) {
   return t.slice(0, maxLen);
 }
 
+/**
+ * 价格文本清洗。
+ *
+ * 价格容器的 textContent 常把标签一起带出来：
+ *   17货源  → 「批发 ¥7.80~9.20」
+ *   1688   → 「¥ 0 .83」
+ *   淘宝   → 「¥ 36 1000+人付款」
+ * 这里只保留「货币符号 + 数字 + 区间符」，其余标签/销量一律丢掉。
+ * 没有货币符号且原文本本身不是纯数字时不动它，避免把自定义文案改坏。
+ */
+export function cleanPrice(raw) {
+  const t = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+
+  /* 先把被空白拆开的数字拼回去：「¥ 0 .83」→「¥ 0.83」 */
+  const glued = t.replace(/(\d)\s+(?=[.\d])/g, '$1');
+
+  /* 带货币符号：抓第一个金额（支持 7.80~9.20 / 7.80-9.20 区间） */
+  const m = glued.match(/[¥￥$€£]\s*(\d+(?:\.\d+)?(?:\s*[~\-—]\s*\d+(?:\.\d+)?)?)/);
+  if (m) return m[1].replace(/\s+/g, '');
+
+  /* 已经是纯数字（可能带区间）就直接用 */
+  if (/^\d+(?:\.\d+)?(?:\s*[~\-—]\s*\d+(?:\.\d+)?)?$/.test(glued)) {
+    return glued.replace(/\s+/g, '');
+  }
+  return t.slice(0, 40);
+}
+
 /** 依次尝试选择器，返回第一个非空文本 */
 export function pickText(selectors, maxLen = 500, root = document) {
   for (const sel of selectors) {

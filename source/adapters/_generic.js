@@ -2,7 +2,7 @@
  * adapters/_generic.js —— 通用详情页采集器
  * 用「选择器配置 + 图片 URL 归一化函数」描述一个平台，减少重复代码。
  */
-import { pickText, formatPicUrl, callBackground } from '../core/util.js';
+import { pickText, cleanPrice, formatPicUrl, callBackground } from '../core/util.js';
 
 /** 深度查找 */
 export function deepFind(root, predicate, depth = 0, seen = new Set()) {
@@ -165,6 +165,133 @@ export async function imgsFromRemoteHtml(url, picFn = formatPicUrl) {
   }
 }
 
+/**
+ * 组装 extra —— 面板上「规格 / 发货地 / 货号」这些行读的就是这个对象。
+ *
+ * - skuProps   ：规格属性的紧凑文本，面板只显示一行
+ * - deliverFrom：发货地（可能是「湖北代发」也可能是「潮汕代发最低¥2.8起发全国」）
+ * - freight    ：运费
+ * - itemNo     ：货号
+ */
+function buildExtra(cfg, pairs) {
+  const extra = {};
+
+  if (pairs && pairs.length) {
+    extra.skuProps = pairs.map((p) => `${p.name}:${p.value}`).join(' / ');
+  }
+
+  const get = (key) => {
+    const spec = (cfg.fields || {})[key];
+    if (!spec) return '';
+    if (Array.isArray(spec)) {
+      for (const label of spec) {
+        const v = fieldByLabel([label], spec.root || cfg.fieldRoot || '');
+        if (v) return v;
+      }
+      return '';
+    }
+    return fieldByLabel([spec.label], spec.root || cfg.fieldRoot || '');
+  };
+
+  const deliver = get('deliverFrom');
+  if (deliver) extra.deliverFrom = deliver;
+  const freight = get('freight');
+  if (freight) extra.freight = freight;
+  const itemNo = get('itemNo');
+  if (itemNo) extra.itemNo = itemNo;
+
+  return extra;
+}
+
+/**
+ * 图标标签式字段。
+ *
+ * 17货源这一类的 React 模板把「标签 + 值」排成
+ *   <div class="index-itemDeliveryPanel-xxx"><i>发货</i><div>潮汕代发最低¥2.8起发全国</div></div>
+ *   <div class="index-itemNoPanel-xxx"><i>货号</i><span>W2100</span><div>2026-06-04…</div></div>
+ * 标签是 `<i>`/`<span>`，值在它后面的兄弟节点里。
+ *
+ * @param {string[]} labels 要找的标签文字，如 ['发货','货号','规格']
+ * @param {string}   rootSel 限定在这些容器里找，避免抓到页脚同名文字
+ */
+export function fieldByLabel(labels = [], rootSel = '') {
+  let roots = [];
+  if (rootSel) {
+    try { roots = [...document.querySelectorAll(rootSel)]; } catch (e) { roots = []; }
+  }
+  if (!roots.length) roots = [document];
+
+  for (const label of labels) {
+    for (const root of roots) {
+      const marks = [...root.querySelectorAll('i, span, dt, th, label, em')];
+      const hit = marks.find((m) => {
+        const t = String(m.textContent || '').replace(/\s+/g, '').trim();
+        return t === label || t === label + '：' || t === label + ':';
+      });
+      if (!hit) continue;
+
+      /* 值优先取紧邻的兄弟节点；都没有再从父容器里剥掉标签文字 */
+      let val = '';
+      const sib = hit.parentElement ? [...hit.parentElement.children] : [];
+      const idx = sib.indexOf(hit);
+      for (let i = idx + 1; i < sib.length; i++) {
+        const t = String(sib[i].innerText || '').replace(/\s+/g, ' ').trim();
+        if (t && t !== label) { val = t; break; }
+      }
+      if (!val && hit.parentElement) {
+        const t = String(hit.parentElement.innerText || '').replace(/\s+/g, ' ').trim();
+        val = t.replace(label, '').replace(/^[\s:：]+/, '').trim();
+      }
+      if (val) return val.slice(0, 120);
+    }
+  }
+  return '';
+}
+
+/**
+ * 规格属性（商品参数表）。
+ *
+ * 各站排法不同，但只有三种形态，配置里用 `skuPairs` 指定选择器即可：
+ *   'tr'        → 每行两格：`<td>材质</td><td>涤纶</td>`
+ *   'dl'        → 每对 `<dt>材质</dt><dd>涤纶</dd>`
+ *   'li'        → 每项 `材质：涤纶`（冒号分隔）
+ *
+ * 店透视把这块统一成 `attributes: [{name, value}]`，我们照同样结构输出。
+ */
+export function pairsFromDom(selectors = [], maxItems = 40) {
+  const out = [];
+  const push = (name, value) => {
+    const n = String(name || '').replace(/[\s:：]+$/, '').trim();
+    const v = String(value || '').replace(/\s+/g, ' ').trim();
+    if (!n || !v || n.length > 20 || v.length > 200) return;
+    if (out.some((x) => x.name === n)) return;
+    out.push({ name: n.slice(0, 20), value: v });
+  };
+
+  for (const sel of selectors) {
+    let rows = [];
+    try { rows = [...document.querySelectorAll(sel)]; } catch (e) { continue; }
+    for (const row of rows) {
+      if (out.length >= maxItems) break;
+
+      /* 形态一：两格表格行 */
+      const cells = [...row.children].filter((c) => /^(TD|TH|DT|DD|SPAN)$/.test(c.tagName));
+      if (cells.length >= 2) {
+        const a = String(cells[0].innerText || '').trim();
+        const b = String(cells[1].innerText || '').trim();
+        if (a && b) { push(a, b); continue; }
+      }
+
+      /* 形态二：`材质：涤纶` 一整行 */
+      const t = String(row.innerText || '').replace(/\s+/g, ' ').trim();
+      const m = t.match(/^([^:：]{1,20})[:：]\s*(.+)$/);
+      if (m) push(m[1], m[2]);
+    }
+    if (out.length) break;
+  }
+  return out;
+}
+
 /** 取元素 innerText 的第一行（店铺名/标题这类常在多行容器里） */
 export function pickLine(selectors, maxLen = 60) {
   for (const sel of selectors) {
@@ -245,19 +372,23 @@ export function makeAdapter(cfg) {
       }
       descImages = filterHost(descImages);
 
+      const pairs = pairsFromDom(cfg.skuPairs || []);
+
       return {
         platform: this.platformName(),
         itemId,
         title: pickLine(cfg.title || [], 120) || (pageItem && (pageItem.title || pageItem.name)) || document.title.replace(/[-|].*$/, '').trim(),
         shopName: pickLine(cfg.shopName || [], 60) || (pageItem && pageItem.shopName) || '',
-        price: pickText(cfg.price || [], 40) || '',
+        price: cleanPrice(pickText(cfg.price || [], 40)) || '',
         sales: pickText(cfg.sales || [], 40) || '',
         category: pickText(cfg.category || [], 120) || '',
+        pairs,
         url: location.href.split('#')[0],
         images,
         videos: uniq(allVideos),
         skus,
-        descImages
+        descImages,
+        extra: buildExtra(cfg, pairs)
       };
     }
   };

@@ -10,6 +10,65 @@
 
 export const MODULES = [
   /* ------------------------------------------------------------------
+   * 国内批发 / 垂类电商——手加，不来自 worker.json
+   *
+   * 店透视 other_platform_detail 里有一批独立采集器（新款网/聚衣网/找家纺/
+   * 苏宁/当当/童商网/59货源/唯品会…），国内做「找货、铺货」的人在用，
+   * 我们之前一个都没有，这些站点会掉进 intl 兜底或干脆不注入。
+   *
+   * 统一走 adapters/domestic.js（一张配置表，按 host 选）。
+   * 必须排在 intl 兜底之前。
+   * ------------------------------------------------------------------ */
+  {
+    name: "dom_17zwd",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["17zwd.com", "xingfujie.cn", "juyi5.cn", "zhaojiafang.com"]
+  },
+  {
+    name: "dom_suning",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["suning.com"]
+  },
+  {
+    name: "dom_dangdang",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["dangdang.com"]
+  },
+  {
+    name: "dom_59ds",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["59ds.com"]
+  },
+  {
+    name: "dom_5ts",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["5ts.com"]
+  },
+  {
+    name: "dom_vip",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["vip.com"]
+  },
+  {
+    name: "dom_yiwugo",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["yiwugo.com"]
+  },
+  {
+    name: "dom_chinagoods",
+    mode: "detail",
+    adapter: "domestic",
+    hosts: ["chinagoods.com"]
+  },
+
+  /* ------------------------------------------------------------------
    * 列表页（搜索页 / 店铺页 / 类目页）——手加，不来自 worker.json
    *
    * 店透视把这类页面拆成 tb_shop / jd_shop / ali_homepage 三个模块，
