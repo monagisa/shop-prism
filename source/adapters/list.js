@@ -189,21 +189,35 @@ function pickShop(card, text) {
   cands.sort((a, b) => a.t.length - b.t.length);
   if (cands.length) return cands[0].t;
 
+  /* 京东新版卡片的店铺名挂在哈希类名上（`_limit_3z0zc_23`），class 里没有 shop 字样，
+     只能按「以店结尾的叶子节点」兜底。这条对淘宝/1688 也成立，放最后不影响原结果。 */
+  const leaf = [...card.querySelectorAll('*')]
+    .filter((n) => !n.children.length)
+    .map((n) => txt(n))
+    .filter((t) => t.length >= 2 && t.length <= 30 && /(旗舰店|专营店|专卖店|企业店|官方店|店)$/.test(t));
+  if (leaf.length) return leaf[0];
+
   /* 兜底：1688 老版卡片把店铺名排在「收藏」前面 */
   const m = text.match(/([\u4e00-\u9fa5A-Za-z0-9（）()·]{2,30})\s*(?:收藏|进店)/);
   return m ? m[1] : '';
 }
 
-/** 标题：优先 title/name 元素，其次 img[alt]，最后取卡片文本第一段 */
+/** 标题：优先 title/name 元素，其次 title 属性，再次 img[alt]，最后取卡片文本第一段 */
 function pickTitle(card, text) {
   const el = card.querySelector('[class*="title" i], [class*="subject" i], [class*="name" i]');
   const t = txt(el);
   if (t && t.length >= 6) return t.slice(0, 120);
 
+  /* 京东新版卡片没有 title 类名，商品名放在内层 div 的 title 属性上 */
+  const titled = [...card.querySelectorAll('[title]')]
+    .map((e) => (e.getAttribute('title') || '').trim())
+    .find((v) => v.length >= 6 && v.length <= 160);
+  if (titled) return titled.slice(0, 120);
+
   const alt = [...card.querySelectorAll('img[alt]')].map((i) => (i.alt || '').trim()).find((a) => a.length >= 6);
   if (alt) return alt.slice(0, 120);
 
-  return text.slice(0, 120);
+  return text.replace(/^(广告|新品|自营|京东物流)\s*/, '').slice(0, 120);
 }
 
 /** 从链接往上找卡片：内部商品链接数一旦 > 1 就说明越界了 */
@@ -229,25 +243,37 @@ export function scanList(platform = listPlatform()) {
   const seen = new Set();
   const items = [];
 
-  const links = [...document.querySelectorAll('a[href]')]
-    .filter((a) => platform.idRe.test(a.href));
-
-  for (const a of links) {
-    const id = (a.href.match(platform.idRe) || [])[1];
-    if (!id || seen.has(id)) continue;
+  const push = (id, url, card) => {
+    if (!id || seen.has(id) || !card) return;
     seen.add(id);
-
-    const card = cardOf(a, platform.idRe);
     const text = txt(card);
-
     items.push({
       id,
-      url: a.href.split('#')[0],
+      url,
       img: pickImg(card, platform.picHost),
       title: pickTitle(card, text),
       price: pickPrice(card, text),
       sold: pickSold(text),
       shop: pickShop(card, text)
+    });
+  };
+
+  const links = [...document.querySelectorAll('a[href]')]
+    .filter((a) => platform.idRe.test(a.href));
+
+  for (const a of links) {
+    const id = (a.href.match(platform.idRe) || [])[1];
+    push(id, a.href.split('#')[0], cardOf(a, platform.idRe));
+  }
+
+  /* 京东新版搜索页把商品链接换成了 div[data-sku] + JS 跳转，页面里一个
+     item.jd.com 的 <a> 都没有（2026-12 实测 274 张图、0 个商品链接）。
+     链接反推必然得 0，这里补一条 data-sku 路径。 */
+  if (!items.length && platform.key === 'jd') {
+    document.querySelectorAll('[data-sku]').forEach((card) => {
+      const id = String(card.getAttribute('data-sku') || '').trim();
+      if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
+      push(id, `https://item.jd.com/${id}.html`, card);
     });
   }
 

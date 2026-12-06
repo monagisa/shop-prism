@@ -53,7 +53,9 @@ const CFG = [
     title: ['.x-item-title__mainTitle', 'h1.x-item-title__mainTitle', 'h1'],
     shopName: ['.x-sellercard-atf__info__about-seller a', '[class*="seller"] a'],
     price: ['.x-price-primary', '[class*="price"]'],
-    thumbs: ['.ux-image-carousel-item img', '.ux-image-moshpit img', '#vi_main_img_fs img'],
+    /* 逆向 ebay_detail 的 Itm chunk 用 .ux-image-carousel-item.image-treatment.active.image img
+       定位主图（发布同款按钮挂在同一张图上），这个选择器比通配更准，放最前。 */
+    thumbs: ['.ux-image-carousel-item.image-treatment.active.image img', '.ux-image-carousel-item img', '.ux-image-moshpit img', '#vi_main_img_fs img'],
     skuImgs: ['.x-msku__option-box img', '[class*="msku"] img'],
     descBoxes: ['#desc_ifr', '.d-item-description img', '[data-testid="ux-layout-section"] img'],
     idFromUrl: commonId([/\/itm\/(\d{9,})/, /item\/(\d{9,})/])
@@ -61,7 +63,10 @@ const CFG = [
   {
     key: 'shopee',
     label: 'Shopee',
-    match: /(^|\.)shopee\./i,
+    /* 逆向 shopee_detail 注入 23 个 host：除 shopee.* 外还有 8 个 xiapibuy.com
+       二级域、shopeehk.com、co.la / com.ar 等小语种站。原正则只认 shopee.，
+       这些站全掉进 other 兜底，标签和选择器都不对。 */
+    match: /(^|\.)shopee\.|(^|\.)xiapibuy\.com$|(^|\.)shopeehk\.com$/i,
     picHost: /susercontent\.com|shopee/i,
     title: ['[class*="product-briefing"] h1', '[class*="_44qnta"]', 'h1'],
     shopName: ['[class*="shop-name"]', '[class*="_3Lybjn"] a'],
@@ -74,6 +79,8 @@ const CFG = [
   {
     key: 'lazada',
     label: 'Lazada',
+    /* 逆向只列 www.lazada.sg 一个，但实际 Lazada 有 .com.my/.co.id/.co.th/.vn
+       等多个站点，放宽到所有 lazada.* 避免漏站。 */
     match: /(^|\.)lazada\./i,
     picHost: /lazcdn\.com|slatic\.net|lazada/i,
     title: ['[class*="pdp-mod-product-badge-title"]', 'h1', '[class*="title"]'],
@@ -105,7 +112,10 @@ const CFG = [
     title: ['h1', '[class*="product-title"]'],
     shopName: ['[class*="store-name"]', '[class*="shop-name"]'],
     price: ['[class*="product-price"]', '[class*="price"]'],
-    thumbs: ['[class*="gallery"] img', '[class*="carousel"] img', '[class*="image-viewer"] img'],
+    /* 逆向 smt_detail 的 getMainImageList() 原文选择器，哈希 class 是从真实 bundle 抄的：
+       .slider--img--kD4mIg7 / .image-view--previewBox--FyWaIlU /
+       .magnifier--image--RM17RL2 / .pdp-info-left img / img[src*='alicdn.com'] */
+    thumbs: ['.slider--img--kD4mIg7 img', '.image-view--previewBox--FyWaIlU img', '.magnifier--image--RM17RL2', '.pdp-info-left img', 'img[src*="alicdn.com"]', '[class*="gallery"] img', '[class*="carousel"] img'],
     skuImgs: ['[class*="sku"] img', '[class*="sku-item"] img'],
     descBoxes: ['[class*="detail"] img', '[class*="description"] img'],
     idFromUrl: commonId([/\/item\/(\d{6,})/, /\/(\d{6,})\.html/])
@@ -126,7 +136,9 @@ const CFG = [
   {
     key: 'tiktok',
     label: 'TikTok Shop',
-    match: /(^|\.)tiktok\.com$|(^|\.)tiktokshop/i,
+    /* 逆向 tiktok_detail 注入 shop.tiktok.com / shop-id.tokopedia.com 等，
+       原正则漏了 tokopedia（印尼站），补上。 */
+    match: /(^|\.)tiktok\.com$|(^|\.)tiktokshop|(^|\.)tokopedia\.com$/i,
     picHost: /tiktokcdn|ibyteimg|byteimg/i,
     title: ['h1', '[class*="title"]', '[data-e2e="product-title"]'],
     shopName: ['[data-e2e="shop-name"]', '[class*="shop-name"]'],
@@ -142,9 +154,10 @@ const CFG = [
     match: /(^|\.)fangzhibao\.com$/i,
     picHost: /fangzhibao|alicdn/i,
     title: ['h1', '[class*="title"]'],
-    shopName: ['[class*="shop"] a', '[class*="company"]'],
-    price: ['[class*="price"]'],
-    thumbs: ['[class*="gallery"] img', '[class*="thumb"] img'],
+    shopName: ['[class*="shop"] a', '[class*="company"]', '#store_name'],
+    price: ['.goods-info > .price', '[class*="price"]'],
+    /* 逆向 fzb_detail Item chunk 的发布同款按钮从 _imageContainer/_footerSwiper 取主图 */
+    thumbs: ['div[class*="_imageContainer"] div[class*="_footerSwiper"] img', '[class*="gallery"] img', '[class*="thumb"] img'],
     skuImgs: ['[class*="sku"] img'],
     descBoxes: ['[class*="desc"] img', '[class*="detail"] img'],
     idFromUrl: commonId([/\/(\d{5,})/])
@@ -155,11 +168,12 @@ const CFG = [
     match: /3e3e\.cn$/i,
     picHost: /3e3e|alicdn/i,
     title: ['h1', '[class*="title"]'],
-    shopName: ['[class*="shop"]', '[class*="company"]'],
-    price: ['[class*="price"]'],
-    thumbs: ['[class*="gallery"] img', '[class*="thumb"] img'],
-    skuImgs: ['[class*="sku"] img'],
-    descBoxes: ['[class*="desc"] img'],
+    shopName: ['.top-shop-info .name', '.p-shop .curr-shop', '[class*="shop"]', '[class*="company"]'],
+    price: ['.cont>.price-num>.num', '[class*="price"]'],
+    /* 逆向 syw_detail Item chunk 从 small-img-list / product-info-box 取规格与主图 */
+    thumbs: ['ul.small-img-list > li.small-img-item > a > img', 'div.product-info-box li.small-img-item img', '[class*="gallery"] img', '[class*="thumb"] img'],
+    skuImgs: ['.sku-wrap > li.sku-warp-li img', '[class*="sku"] img'],
+    descBoxes: ['div.product-details-box div.details-item img.lazy', '[class*="desc"] img'],
     idFromUrl: commonId([/\/(\d{5,})/])
   },
   {
@@ -181,11 +195,13 @@ const CFG = [
     match: /hznzcn\.com$/i,
     picHost: /hznzcn|hc360/i,
     title: ['h1', '[class*="title"]'],
-    shopName: ['[class*="company"]', '[class*="shop"]'],
+    shopName: ['[class*="company"]', '[class*="shop"]', '.top-shop-info .name', '.p-shop .curr-shop'],
     price: ['[class*="price"]'],
-    thumbs: ['[class*="gallery"] img', '[class*="thumb"] img', '[class*="img"] img'],
-    skuImgs: ['[class*="sku"] img'],
-    descBoxes: ['[class*="desc"] img', '[class*="detail"] img'],
+    /* 逆向 hbt_detail Item chunk：smallImg/#imageMenu 主图，#detail_img 详情图，
+       #spec_color_list_div .coloritem / .sizeT 是规格项 */
+    thumbs: ['div.smallImg > div#imageMenu > ul > li > a > img', 'div#em0 > span > img', '[class*="gallery"] img', '[class*="thumb"] img'],
+    skuImgs: ['#spec_color_list_div .coloritem img', '.sizeT img', '[class*="sku"] img'],
+    descBoxes: ['div#detail_img img', '[class*="desc"] img', '[class*="detail"] img'],
     idFromUrl: commonId([/\/(\d{5,})/])
   },
   {

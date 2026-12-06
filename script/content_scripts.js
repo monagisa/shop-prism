@@ -279,7 +279,7 @@
         await new Promise((r) => setTimeout(r, 500));
       }
       if (bad.test(txt)) {
-        mountFailHint('抖音网页端不提供商品数据（官方只在 APP 内展示），本插件在抖音暂不可用');
+        mountFailHint('抖音网页版商品详情已下线（官方只在手机 APP 内展示），本插件在抖音不采集。需要素材请用手机 APP 另存。');
         return;
       }
     }
