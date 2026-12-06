@@ -68,10 +68,15 @@
 
 ## 安装
 
-1. 下载 [Release](https://github.com/monagisa/shop-prism/releases) 中的 zip 并解压（解压后目录内应直接看到 `manifest.json`）
+1. 取一份源码（二选一）：
+   - 点右上角 **Code → Download ZIP**，解压后得到 `shop-prism-main/`，目录内应直接看到 `manifest.json`
+   - 或 `git clone https://github.com/monagisa/shop-prism.git`，再 `cd shop-prism`
 2. 打开 `chrome://extensions`（Edge 为 `edge://extensions`）
 3. 开启右上角「开发者模式」
-4. 点击「加载已解压的扩展程序」，选择解压后的目录
+4. 点击「加载已解压的扩展程序」，选择该目录
+
+> 本仓库不再为每个版本上传打包好的 zip，版本差异见 `CHANGELOG.md`，
+> 历史版本按 `git tag` 检出。
 
 要求 Chrome / Edge 104 及以上。更新扩展后需重新加载扩展并刷新商品页。
 
