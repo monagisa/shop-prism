@@ -16,23 +16,24 @@
   }
 
   /* ---------- 头部 ---------- */
+  /* 与页面内素材面板同一套：石墨底 + 白字，不用蓝色渐变 */
   .hd {
     display: flex; align-items: center; gap: 9px;
-    padding: 13px 14px 14px;
-    background: linear-gradient(135deg, #0551fd 0%, #2f6bff 58%, #4d86ff 100%);
+    padding: 12px 14px 13px;
+    background: #1a1d21;
     color: #fff;
   }
   .logo {
-    width: 28px; height: 28px; border-radius: 9px;
-    background: rgba(255,255,255,.2);
+    width: 26px; height: 26px; border-radius: 7px;
+    background: rgba(255, 255, 255, .14);
     display: flex; align-items: center; justify-content: center;
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
   }
-  .logo svg { width: 18px; height: 18px; display: block; }
-  .hd .t { font-size: 13.5px; font-weight: 600; letter-spacing: .1px; }
+  .logo svg { width: 16px; height: 16px; display: block; }
+  .hd .t { font-size: 13px; font-weight: 600; letter-spacing: .1px; }
   .hd .v {
     margin-left: auto; font-size: 10.5px; font-variant-numeric: tabular-nums;
-    padding: 2px 7px; border-radius: 20px; background: rgba(255,255,255,.18);
+    padding: 2px 7px; border-radius: 20px; background: rgba(255, 255, 255, .12);
+    color: rgba(255, 255, 255, .8);
   }
 
   /* ---------- 状态卡 ---------- */
@@ -45,28 +46,24 @@
     background: var(--sp-surface);
     overflow: hidden;
   }
-  /* 左侧色条：一眼看出状态 */
+  /* 左侧色条：一眼看出状态（不铺彩色底，跟素材面板一样克制） */
   .st::before {
     content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
-    background: var(--sp-muted); border-radius: 3px 0 0 3px;
+    background: var(--sp-line-strong); border-radius: 3px 0 0 3px;
   }
-  .st.ok::before { background: var(--sp-good); }
+  .st.ok::before { background: var(--sp-ink); }
   .st.warn::before { background: var(--sp-mid); }
-  .st.ok { background: #f0fbf4; }
-  .st.warn { background: #fff8ec; }
 
   .st-ico {
     flex: 0 0 auto; width: 18px; height: 18px; margin-top: 1px;
     border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 700; color: #fff; background: var(--sp-muted);
+    font-size: 11px; font-weight: 700; color: #fff; background: var(--sp-line-strong);
   }
-  .st.ok .st-ico { background: var(--sp-good); }
+  .st.ok .st-ico { background: var(--sp-ink); }
   .st.warn .st-ico { background: var(--sp-mid); }
 
   .st-body { flex: 1; min-width: 0; }
-  .st-t { font-size: 12.5px; font-weight: 600; line-height: 1.35; }
-  .st.ok .st-t { color: #0b7a3d; }
-  .st.warn .st-t { color: #9a5b06; }
+  .st-t { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--sp-ink); }
   .st-s {
     margin-top: 3px; font-size: 11px; line-height: 1.5; color: var(--sp-muted);
     font-family: var(--sp-mono); word-break: break-all;
@@ -84,15 +81,10 @@
   .st-act:hover { background: var(--sp-surface-2); }
   .st-act:active { transform: translateY(1px); }
 
-  /* 列表面板被收起 / 关掉后的重新打开入口 */
+  /* 列表面板被收起 / 关掉后的重新打开入口：复用统一的 .sp-btn--secondary */
   .st-open {
-    display: block; margin: 8px 12px 0; width: calc(100% - 24px); height: 30px;
-    border: 1px solid var(--sp-action, #0551fd); border-radius: var(--sp-r-btn);
-    background: var(--sp-action, #0551fd); color: #fff;
-    font: 500 12px/1 var(--sp-font); cursor: pointer;
-    transition: filter var(--sp-dur) var(--sp-ease);
+    display: flex; width: calc(100% - 24px); margin: 8px 12px 0;
   }
-  .st-open:hover { filter: brightness(1.06); }
   .st-open[hidden] { display: none; }
 
   /* ---------- 分组 ---------- */
@@ -171,7 +163,7 @@
     <button class="st-act" id="stAct" hidden>刷新</button>
   </div>
 
-  <button class="st-open" id="stOpen" hidden>打开商品列表面板</button>
+  <button class="sp-btn sp-btn--secondary st-open" id="stOpen" hidden>打开商品列表面板</button>
 
   <div class="sec">
     <div class="sec-hd"><span>常用平台</span><span class="tip">详情页自动出面板</span></div>
