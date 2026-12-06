@@ -202,31 +202,52 @@ function pickShop(card, text) {
   return m ? m[1] : '';
 }
 
+/** 标题里常被塞进运营标签（「新品上市」「爆款推荐」「京东物流」），只剥末尾的整词 */
+function cleanTitle(t) {
+  return String(t || '')
+    .replace(/^(广告|新品|自营|京东物流)\s*/, '')
+    .replace(/\s*(新品上市|爆款推荐|京东物流|限时秒杀|预售中|广告)\s*$/, '')
+    .trim();
+}
+
 /** 标题：优先 title/name 元素，其次 title 属性，再次 img[alt]，最后取卡片文本第一段 */
 function pickTitle(card, text) {
   const el = card.querySelector('[class*="title" i], [class*="subject" i], [class*="name" i]');
   const t = txt(el);
-  if (t && t.length >= 6) return t.slice(0, 120);
+  if (t && t.length >= 6) return cleanTitle(t).slice(0, 120);
 
   /* 京东新版卡片没有 title 类名，商品名放在内层 div 的 title 属性上 */
   const titled = [...card.querySelectorAll('[title]')]
     .map((e) => (e.getAttribute('title') || '').trim())
     .find((v) => v.length >= 6 && v.length <= 160);
-  if (titled) return titled.slice(0, 120);
+  if (titled) return cleanTitle(titled).slice(0, 120);
 
   const alt = [...card.querySelectorAll('img[alt]')].map((i) => (i.alt || '').trim()).find((a) => a.length >= 6);
-  if (alt) return alt.slice(0, 120);
+  if (alt) return cleanTitle(alt).slice(0, 120);
 
-  return text.replace(/^(广告|新品|自营|京东物流)\s*/, '').slice(0, 120);
+  return cleanTitle(text).slice(0, 120);
 }
 
-/** 从链接往上找卡片：内部商品链接数一旦 > 1 就说明越界了 */
-function cardOf(link, idRe) {
+/**
+ * 从链接往上找卡片。
+ *
+ * 判越界的标准不是「内部链接数 > 1」——很多站点的卡片里有**两个**指向同一商品的链接
+ * （图片一个、标题一个），按数量判会立刻 break，结果永远停在那个空 `<a>` 上，
+ * 标题/价格全取不到（京东店铺页实测 235 条全是「(无标题)」就是这个原因）。
+ *
+ * 正确判据是「容器里的商品链接是否都指向同一个 id」：出现别的 id 才是越界。
+ */
+function cardOf(link, idRe, id) {
   let cur = link;
   let best = link;
-  for (let i = 0; i < 6 && cur; i++) {
-    const n = [...cur.querySelectorAll('a[href]')].filter((a) => idRe.test(a.href)).length;
-    if (n > 1) break;
+  for (let i = 0; i < 8 && cur; i++) {
+    const ids = new Set(
+      [...cur.querySelectorAll('a[href]')]
+        .map((a) => (a.href.match(idRe) || [])[1])
+        .filter(Boolean)
+    );
+    if (ids.size > 1) break;          /* 容器里出现别的商品 → 越界 */
+    if (ids.size === 1 && !ids.has(id)) break;
     best = cur;
     cur = cur.parentElement;
   }
@@ -240,14 +261,14 @@ function cardOf(link, idRe) {
 export function scanList(platform = listPlatform()) {
   if (!platform) return { platform: null, items: [] };
 
-  const seen = new Set();
-  const items = [];
+  /* 同一个商品在页面里可能出现多次（导航菜单、推荐位、真正卡片），
+     每个 id 只留「字段最全」的那次，避免导航里的空壳把真卡片挤掉。 */
+  const best = new Map();
 
-  const push = (id, url, card) => {
-    if (!id || seen.has(id) || !card) return;
-    seen.add(id);
+  const consider = (id, url, card) => {
+    if (!id || !card) return;
     const text = txt(card);
-    items.push({
+    const it = {
       id,
       url,
       img: pickImg(card, platform.picHost),
@@ -255,7 +276,18 @@ export function scanList(platform = listPlatform()) {
       price: pickPrice(card, text),
       sold: pickSold(text),
       shop: pickShop(card, text)
-    });
+    };
+
+    /* 导航/分类下拉里也有商品链接，但卡片里没有主图也没有价格——那不是商品卡。
+       京东店铺首页是装修图（一张大图 + 若干热区），全站 168 个链接都是分类导航，
+       这条判据能把它们全部挡掉，避免面板显示一堆假商品。 */
+    if (!it.img && !it.price) return;
+
+    const score = (it.title ? Math.min(it.title.length, 60) : 0)
+      + (it.img ? 40 : 0) + (it.price ? 20 : 0) + (it.sold ? 10 : 0) + (it.shop ? 15 : 0);
+
+    const prev = best.get(id);
+    if (!prev || score > prev.score) best.set(id, { ...it, score });
   };
 
   const links = [...document.querySelectorAll('a[href]')]
@@ -263,20 +295,21 @@ export function scanList(platform = listPlatform()) {
 
   for (const a of links) {
     const id = (a.href.match(platform.idRe) || [])[1];
-    push(id, a.href.split('#')[0], cardOf(a, platform.idRe));
+    consider(id, a.href.split('#')[0], cardOf(a, platform.idRe, id));
   }
 
   /* 京东新版搜索页把商品链接换成了 div[data-sku] + JS 跳转，页面里一个
      item.jd.com 的 <a> 都没有（2026-12 实测 274 张图、0 个商品链接）。
      链接反推必然得 0，这里补一条 data-sku 路径。 */
-  if (!items.length && platform.key === 'jd') {
+  if (!best.size && platform.key === 'jd') {
     document.querySelectorAll('[data-sku]').forEach((card) => {
       const id = String(card.getAttribute('data-sku') || '').trim();
       if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
-      push(id, `https://item.jd.com/${id}.html`, card);
+      consider(id, `https://item.jd.com/${id}.html`, card);
     });
   }
 
+  const items = [...best.values()].map(({ score, ...rest }) => rest);
   return { platform, items };
 }
 
