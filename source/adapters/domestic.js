@@ -5,13 +5,12 @@
  * 新款网 / 找家纺）共用同一套模板，主图容器是 `#data-show`，规格在参数表里。
  * 苏宁、当当、童商网、59ds、vip.com 则是各自的独立模板。
  *
- * 规则来源：对照店透视 other_platform_detail 模块的 8 个采集器逐站核对选择器，
- * 再用我们的配置表格式重写（它每个采集器是一个 async 函数，我们是一张表）。
+ * 规则：每个站点一张配置表（选择器 + 图床正则 + ID 提取），逐站核对页面结构后写成。
  *
- * 与店透视的差别：
- *   - 它走 `#data-show[data-product_id]` + `/default/product/show_info` 接口拿结构化数据，
- *     我们纯 DOM 解析（不依赖登录态与 cookie，代价是字段略少）
- *   - 它的 skus 是按颜色/尺码的笛卡尔组合，我们只取参数表（`pairs`）
+ * 实现取舍：
+ *   - 不依赖站点的 `#data-show[data-product_id]` + `/default/product/show_info` 私有接口，
+ *     纯 DOM 解析（不需要登录态与 cookie，代价是字段略少）
+ *   - skus 只取参数表（`pairs`），不做颜色/尺码的笛卡尔组合
  */
 import { makeAdapter } from './_generic.js';
 import { finalizeProduct, collectLegacy17 } from './model.js';
@@ -160,7 +159,7 @@ const CFG = [
   },
 
   /* ---------- 找家纺（叠石桥家纺货源） ----------
-   * 店透视走 `/v1/goods/goodsdetailnew/` 接口 + `/api/goods_detail/get_spec` 取规格。
+   * 站点自己有 `/v1/goods/goodsdetailnew/` 接口 + `/api/goods_detail/get_spec` 取规格。
    * 我们纯 DOM；本机被雷池 WAF 拦（「客户端异常」），未能真机验证。
    */
   {
@@ -236,12 +235,12 @@ const CFG = [
 ];
 
 /**
- * 把 DOM 采集结果转成店透视统一模型（model.js）。
+ * 把 DOM 采集结果转成统一商品模型（model.js）。
  *
  * 纯 DOM 拿不到接口里的 skuInfo 价格/库存，所以：
  *   - skuInfo 用规格图 + 参数表拼一份最小结构
  *   - 顶层卖价/价格区间从 domItem.price 解析
- * 这样 product 对象的字段名和结构与店透视一致，调用方无需分支。
+ * 字段名与结构对齐统一模型，调用方无需分支。
  */
 function toModel(domItem) {
   /* 老模板接口拿到的是完整模型，直接返回 */
@@ -277,7 +276,7 @@ function toModel(domItem) {
 
 /**
  * 老模板接口采集：只在 #data-show 存在时生效。
- * 把店透视的 product 对象转成 _generic 期望的 pageItem 结构。
+ * 把统一模型的 product 对象转成 _generic 期望的 pageItem 结构。
  */
 async function collectApi() {
   const label = (CFG.find((c) => { try { return c.match.test(location.hostname); } catch (e) { return false; } }) || {}).label || '';

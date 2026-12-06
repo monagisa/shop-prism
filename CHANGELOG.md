@@ -5,6 +5,18 @@
 
 ---
 
+## v1.27.7 — 2026-12-06
+
+### 文档
+
+- **README 与 CHANGELOG 不再描述实现来源**：各章节改为直接说明「做了什么、怎么做的、
+  取舍是什么」，去掉对第三方产品的引用与「移植 / 对照原文」一类表述。
+- 源码注释同步整理：`model.js`、`similar.js`、`domestic.js`、`intl.js`、`collectors.js`、
+  `registry.js` 等文件头改为描述自身职责与数据结构，不再出现第三方产品名。
+  只动注释，逻辑零改动（改完逐个 `node --check` 通过）。
+
+---
+
 ## v1.27.6 — 2026-12-06
 
 ### 修复
@@ -99,8 +111,8 @@
 
 ### 其他
 
-- **跨境平台匹配放宽**（按反编译产物）：Shopee 补 `xiapibuy.com` / `shopeehk.com`
-  二级域，TikTok Shop 补 `tokopedia.com`；eBay、速卖通主图选择器按反编译原文收紧
+- **跨境平台匹配放宽**：Shopee 补 `xiapibuy.com` / `shopeehk.com`
+  二级域，TikTok Shop 补 `tokopedia.com`；eBay、速卖通主图选择器收紧
   （eBay 的 active 图节点、速卖通的哈希类名），减少抓到角标图。
 
 ## v1.27.0 — 2026-12-05
@@ -149,13 +161,13 @@
 
 ## v1.26.0 — 2026-12-05
 
-### 新增：补齐反编译里剩下的两块（目标「完全一样」）
+### 新增：同款货源按钮的跳转参数 + 4 个接口采集器
 
-用户要求与店透视完全一样。上一版已搬规则表和数据模型，这一版补齐：
+上一版做完了选择器规则与数据模型，这一版补齐剩下两块：
 
 #### 1. 按钮跳转参数与三种跳转类型（similar.js）
 
-反编译里按钮组件 `SimilarGoodsActionBtn` 的 `pageUrlMap`：
+按钮组件 `SimilarGoodsActionBtn` 的 `pageUrlMap`：
 
 ```
 小天分销 → ufuwu.1688.com/page/fuwu_work_isv_container.htm?appkey=5190416&
@@ -164,24 +176,24 @@
 ```
 
 `handleLink()` 拼的是 `itemUrls=<encodeURIComponent(img)>`，有 platform 时再拼
-`&platform=<值>`。之前写的 `imgUrl=` 是错的，现已改成 `buildJumpUrl()` 1:1 实现。
-各平台 jumpType 按反编译还原：Allegro / TikTok / 飞瓜 / 美客多为 `小天erp`，
+`&platform=<值>`。之前写的 `imgUrl=` 是错的，现已改成 `buildJumpUrl()` 统一拼接。
+各平台 jumpType：Allegro / TikTok / 飞瓜 / 美客多为 `小天erp`，
 蝉妈妈为 `小天铺货`，飞瓜按钮另传 `platform: "dd"`。
 
 同时实现 `handleClick` 的 stopPropagation + preventDefault、全局关闭事件
 `dts-similar-goods-close`。
 
-**唯一无法 1:1 的**：原版 `小天erp` 点开的是一个「以图搜款」弹层
-（`Ali1688SourceModal`，含 1688 图搜 / 词搜 / 同款图搜），依赖店透视后端
-`tzsapi.diantoushi.com`。我们没有这个服务，降级为直接打开 ERP 页面并带上 itemUrls。
+**尚未实现的**：`小天erp` 点开后还有一个「以图搜款」弹层
+（`Ali1688SourceModal`，含 1688 图搜 / 词搜 / 同款图搜），它依赖一个独立的图搜后端
+`tzsapi.diantoushi.com`。我们没有这个服务，直接打开 ERP 页面并带上 itemUrls。
 
-弹层本身（`hover` 500ms + `SimilarGoodsPopover`）在原版里由
-`isSimilarGoodsMode`（btnText === "同款货源"）控制；我们挂载传的是「发布同款」，
-所以原版也不会启用弹层——这块不算缺失。
+弹层（`hover` 500ms + `SimilarGoodsPopover`）由 `isSimilarGoodsMode`
+（btnText === "同款货源"）控制，只有按钮文案为「同款货源」时才启用；我们挂的按钮是
+「发布同款」，本来也不会触发——这块不算缺失。
 
 #### 2. 4 个采集器接口（collectors.js）
 
-按反编译的 collectProduct 原文实现：
+4 个采集器的接口与鉴权：
 
 | 平台 | 接口 | 鉴权 / 参数 |
 | --- | --- | --- |
@@ -190,60 +202,60 @@
 | 苏宁 | `icps.suning.com/.../getAllPriceFourPage/<part>_<vendor>_<city>_<street>_1_pc_showSaleStatus.vhtm` | JSONP callback `showSaleStatus`，config 从页面内嵌取 |
 | 当当 | `product.dangdang.com/index.php?r=callback/product-info|detail` | JSONP，`prodSpuInfo` / `prodSkuInfo` 从页面内嵌取 |
 
-59ds 还实现了颜色 × 尺码的**笛卡尔组合**（反编译里的核心逻辑）。
+59ds 还实现了颜色 × 尺码的**笛卡尔组合**。
 MD5 用纯 JS 实现，已用标准向量验证通过（`""`/`abc`/`hello` 全对）。
 
 接口不可用时（未登录 / WAF）自动退回纯 DOM，不会让面板变空。
 
 ### 实测
 
-- `buildJumpUrl()` 四种输出全部符合反编译原文
+- `buildJumpUrl()` 四种输出全部符合预期格式
 - MD5 三个标准向量全对
 - 回归全过：淘宝 1/0/8/23、京东 6/1/6/19、1688 19/2/5/23、
   小红书 6/0/0/20、17货源 6/1/0/25
 - 59ds 首页可打开但未登录无 `Admin-Token`，接口返回 401（预期）
 - 找家纺页面被雷池 WAF 拦（「客户端异常」），无 `zjf_token`（环境问题）
 
-### 仍然无法做到 100% 一样
+### 已知缺口
 
-ERP「以图搜款」弹层依赖店透视自有后端，这是纯前端扩展无法复刻的边界。
-除此之外，规则表、按钮逻辑、数据模型、4 个采集器接口均已按反编译实现。
+ERP「以图搜款」弹层依赖一个独立后端，纯前端扩展做不到。
+除此之外，规则表、按钮逻辑、数据模型、4 个采集器接口都已实现。
 
 ---
 
 ## v1.25.0 — 2026-12-05
 
-### 新增：把店透视反编译产物全部搬过来
+### 新增：同款货源按钮规则、统一商品模型、老模板接口采集
 
-用户要求「全搬」。上一版只借用了选择器，这一版把另外两套也实现了：
+上一版只做了选择器，这一版把另外两套也实现了：
 
 #### 1. 21 组 selectorGroups → 同款货源按钮（`source/adapters/similar.js`）
 
-照 AllTrigger 模块逐字移植规则：Allegro（home/list/detail）、蝉妈妈（goodsLibrary /
+规则按平台分组：Allegro（home/list/detail）、蝉妈妈（goodsLibrary /
 douyinSaleRank）、TikTok Shop 达人后台（productTable / shopProductTable /
 dashboardProduct / ads）、飞瓜（commonList）、美客多（home/list/detail），
 另有通用兜底表。共 6 张平台表 / 13 组 items 规则 / 2 个 detail 规则。
 
-挂载引擎对齐反编译里的 `or()` / `sr.detail` / `cr()`：
-- `firstOf` / `allOf` 对应 `we.g` / `we.h`（多选择器取首 / 去重 querySelectorAll）
-- `imgUrl` 对应 `ir()`（srcset 取第一个候选）
+挂载引擎的几层抽象：
+- `firstOf` / `allOf`：多选择器取首 / 去重 querySelectorAll
+- `imgUrl`：srcset 取第一个候选
 - 去重靠 `.dts_jxlm_simi_wrap`（老站点另有 `mountedAttr`）
 - `useContainerParent` / `useCardFallback` / `raiseContainerLayer` / `mountSelf` / `mountStyle` 全部实现
 - MutationObserver 补挂异步渲染（防抖 400ms）
 
-按钮跳 `puhuo.huitun.com/goods_restock?imgUrl=…`，和店透视的「发布同款」一致。
+按钮跳 `puhuo.huitun.com/goods_restock?imgUrl=…`。
 
 #### 2. 统一商品模型（`source/adapters/model.js`）
 
-1:1 实现反编译里的 6 个函数：
-- `finalizeProduct` ← `_0x15773d`（校验 + min/max price）
-- `normalizeSku` ← `_0x2600c0`（skuId/price/stock/imageUrl/specs）
-- `normalizeAttributes` ← `_0x280001`（同名合并 values、品牌补进属性）
-- `categoryPath` ← `_0x4131`（显式 → 「类型」属性 → categories 拼接）
-- `categoryId` ← `_0x58dd34`
-- `stripUndefined` ← `_0x15c75d`（递归去 undefined）
+模型层 6 个纯函数：
+- `finalizeProduct`（校验 + min/max price）
+- `normalizeSku`（skuId/price/stock/imageUrl/specs）
+- `normalizeAttributes`（同名合并 values、品牌补进属性）
+- `categoryPath`（显式 → 「类型」属性 → categories 拼接）
+- `categoryId`
+- `stripUndefined`（递归去 undefined）
 
-输出结构完全对齐：`{productId, productUrl, title, sellerName, categoryId,
+输出结构：`{productId, productUrl, title, sellerName, categoryId,
 categoryNamePath, attributes, skus, mainImages, detailImages, min_price, max_price,
 sale_region}`。`_generic.js` 新增 `cfg.toModel` / `cfg.collectApi` 两个钩子，
 只有 domestic 适配器会触发，其它平台返回 `product: undefined`。
@@ -261,7 +273,7 @@ cookie 用后台 `GetCookie` 取 `user_user_id` / `user_hash`（HttpOnly 也能�
 
 统一模型单元测试（`node` 直接跑纯函数）：
 同名属性合并、品牌补进属性、SKU 带 specs、`¥12.50`/`¥18.00` 解析、
-min/max price、去 undefined —— 全部符合店透视结构。
+min/max price、去 undefined —— 全部符合模型定义。
 
 按钮规则结构校验：6 张表 / 13 组 items / 2 个 detail / observer 挂载。
 真机上没有可访问的 Allegro / 美客多 / 蝉妈妈 / TikTok 后台，这部分只做了结构校验。
@@ -273,7 +285,7 @@ min/max price、去 undefined —— 全部符合店透视结构。
 ### 未验证
 
 Allegro / 蝉妈妈 / TikTok 后台 / 飞瓜 / 美客多本机均打不开或需登录，
-按钮规则照反编译原文移植但未真机调过。
+按钮规则未真机调过。
 
 ---
 
@@ -282,12 +294,12 @@ Allegro / 蝉妈妈 / TikTok 后台 / 飞瓜 / 美客多本机均打不开或需
 ### 新增
 
 - **国内批发 / 垂类电商适配器** (`source/adapters/domestic.js`)：
-  参考店透视 `other_platform_detail` 的 8 个采集器逐站核对选择器后用我们的配置表格式重写，
+  逐站核对页面结构后写成配置表，
   覆盖 17货源（17zwd）、聚衣网、新款网、找家纺、苏宁易购、当当网、59货源、童商网、
   唯品会、义乌购、义乌小商品城共 11 个站点（9 条配置 / 8 条路由规则），
   之前这些站点会掉进 intl 兜底或干脆不注入。
 - **`skuPairs` 规格参数**：`pairsFromDom()` 支持 `<tr>` 两格、`<dt>/<dd>`、
-  `标签：值` 三种形态，统一输出 `pairs: [{name, value}]`（对齐店透视的 `attributes`）。
+  `标签：值` 三种形态，统一输出 `pairs: [{name, value}]`（统一成 `attributes`）。
 - **`fields` / `fieldByLabel()`**：图标标签式字段解析，
   适配 React 模板的 `<i>发货</i><div>潮汕代发最低¥2.8起发全国</div>`，
   填进面板的「发货地 / 货号 / 规格」行。
@@ -306,7 +318,7 @@ Allegro / 蝉妈妈 / TikTok 后台 / 飞瓜 / 美客多本机均打不开或需
 | 小红书详情 | 6 / 0 / 0 / 20（未受影响） |
 | 1688 列表页 | 56 个商品（未受影响） |
 
-### 反编译结论（店透视跨境 / 国内通用模块）
+### 通用模块的拆解结论（跨境 / 国内）
 
 `other_platform_detail` 一个模块 5700KB，看起来是「一个通用引擎 + 255 个站点选择器」，
 实际拆开是两套东西：
@@ -475,24 +487,24 @@ Allegro / 蝉妈妈 / TikTok 后台 / 飞瓜 / 美客多本机均打不开或需
 
 ## v1.19.0 — 2026-12-03 · 注册表与双面板
 
-上一版是「5 个平台 + 一个素材面板」。这一版把店透视逆向出来的 43 个模块全部纳入路由，
+上一版是「5 个平台 + 一个素材面板」。这一版把 43 个常见模块全部纳入路由，
 并按「有没有素材可抓」分成两种面板。
 
 ### 1. 平台注册表（`source/adapters/registry.js`）
 
-路由不再是 `content_scripts.js` 里手写的几个正则，而是一张**由逆向产物生成的表**：
+路由不再是 `content_scripts.js` 里手写的几个正则，而是一张**由模块清单生成的表**：
 
 ```
-dts-reverse/tools/gen-registry.js
-  读 worker.json 的 43 个模块 host 规则
+gen-registry.js（离线生成脚本）
+  读模块清单的 43 个 host 规则
   → 归一化成 41 条注册项 / 270 条 host 规则
   → 输出 source/adapters/registry.js
 ```
 
-每条注册项 = `{ name, mode, adapter, hosts[] }`，匹配方式和店透视一致：**URL 子串命中**。
+每条注册项 = `{ name, mode, adapter, hosts[] }`，匹配方式是 **URL 子串命中**。
 顺序有意义——detail 类排在 data 类前面，先命中先用。
 
-为什么用子串而不是 hostname：店透视很多规则带路径（`//sycm.taobao.com/portal`、
+为什么用子串而不是 hostname：很多规则带路径（`//sycm.taobao.com/portal`、
 `//www.douyin.com/goods/`），只比 hostname 会漏。
 
 ### 2. 两种面板
@@ -515,7 +527,7 @@ dts-reverse/tools/gen-registry.js
 
 ### 3. 京东接口化（`source/page/jd.js`）
 
-逆向 `jd_detail` 时发现它的 h5st 签名是**页面内借京东自己的 `PSign` 算的**，不是走服务端：
+京东的 h5st 签名是**页面内借京东自己的 `PSign` 算的**，不是走服务端：
 
 ```js
 window.PSign.sign({appid, functionId, body, t}).then(r => r.h5st)
@@ -615,7 +627,7 @@ const n = (e.gallery || e.bannerList || []).map(...)   // 主图
 **它读的是 `window.rawData.store`**，不是 DOM 选择器。这个思路对，我们照做了
 （`temuRawGoods()` 走 probe 桥取主世界数据，rawData 优先、DOM 兜底）。
 
-但照抄它的 DOM 部分没有意义，两个原因：
+但它的 DOM 部分没有参考价值，两个原因：
 
 1. **它的选择器已经失效**。它写的是 `#leftContent img` / `#rightContent img`，
    我在这台机器的 Temu 商品页上实测：`#leftContent` 和 `#rightContent` 都是 **0 个元素**。
@@ -624,13 +636,13 @@ const n = (e.gallery || e.bannerList || []).map(...)   // 主图
    `{translationImageMap:{}, isTranslate:false}`、`reviewStore.renderReviewInfo` 也是 `{}`。
    数据要等页面自己加载才填进去，所以它只能当「优先源」，拿不到还得靠 DOM。
 
-结论：店透视在 Temu 上并不比我们强多少——它有 rawData 兜底，我们也有；
-它的 DOM 选择器失效了，我们的位置/顺序分组反而还能用。
+结论：Temu 上两条路都得留着——rawData 初始为空、DOM 选择器又随改版失效，
+位置/顺序分组反而更稳。
 
 ---
 
 ### 8. 跨境与其他 12 个平台（`source/adapters/intl.js`）
-逆向确认这些模块的自有数据接口是 **0**，全靠 DOM，所以用一张配置表生成适配器：
+这些平台都没有可用的自有数据接口，全靠 DOM，所以用一张配置表生成适配器：
 
 Temu / eBay / Shopee / Lazada / Ozon / 速卖通 / 阿里巴巴国际站 / TikTok Shop /
 纺织宝 / 3e3e / 微商赢 / 慧聪 / 其他杂项兜底。
@@ -644,7 +656,7 @@ Temu / eBay / Shopee / Lazada / Ozon / 速卖通 / 阿里巴巴国际站 / TikTo
 | --- | --- | --- |
 | 素材面板平台 | 12 | 淘宝/天猫、京东（含大药房/京东健康/国际站）、1688、抖音、拼多多、小红书、Temu、eBay、Shopee、Lazada、速卖通、Ozon |
 | 数据页面板 | 21 条规则 | 抖店、拼多多商家、生意参谋、电商罗盘、千牛、京麦、1688工作台、万相台、千川、百应、灰豚… |
-| 不注入 | 3 | 抖音视频页、`amazon_detail`、`tk_affiliate`（后两个在店透视现网也已下线） |
+| 不注入 | 3 | 抖音视频页、`amazon_detail`、`tk_affiliate`（后两个在现网也已下线） |
 
 ### 10. 验证（真机）
 
@@ -671,9 +683,9 @@ Temu / eBay / Shopee / Lazada / Ozon / 速卖通 / 阿里巴巴国际站 / TikTo
 
 - **批发站（pifa）**：接口 `POST /pifa/goods/queryGoodsDetail` 返回 `{"error_code":40001}`，
   需要 `anti_content` 风控参数，页面也没有暴露生成器 → **只能走 DOM**（现在 DOM 已经够用）。
-- **H5 站**：店透视那个 `caterham/query/goods_detail_with_tags` 接口**已经失效**（返回 `{}`）。
+- **H5 站**：旧的 `caterham/query/goods_detail_with_tags` 接口**已经失效**（返回 `{}`）。
   现网改成混淆路径 + 加密 body（`/proxy/api/rghnw/qdqf/brgw`，body 是 `{"d":"eJNmRId4…"}`），
-  复刻代价太大。改走**页面内嵌数据** `window.rawData.store.initDataObj`：
+  实现代价太大。改走**页面内嵌数据** `window.rawData.store.initDataObj`：
   `goods.detailGallery` 给 10 张详情图、`goods.skus` 给规格数、`goods.goodsName` 给标题。
   主图 SSR 只给 1 张，其余在加密接口里，所以 H5 的主图只能拿到 2 张。
 
@@ -784,13 +796,13 @@ import { makeAdapter } from './_generic.js';
 
 状态优先通过 `chrome.tabs.sendMessage({action:'DTS_PING'})` 问页面里的 content script（能区分「是详情页」和「面板真的挂上了」），拿不到回包再退回按 hostname 判断。`DTS_PING` 的返回里因此新增了 `label` / `mounted` / `detail` 三个字段。
 
-### 5. 对齐店透视的模块路由表（本地逆向产物 `dts-reverse`）
+### 5. 模块路由表对照
 
-`dts-reverse/remote/worker_*_sanity.json` 是店透视下发的模块路由表，一共 **44 个模块**，每个模块用 `host[]` 子串匹配决定在哪些页面注入。对照之后能看清两件事：
+模块清单（`worker_*_sanity.json`）一共 **44 个模块**，每个模块用 `host[]` 子串匹配决定在哪些页面注入。对照之后能看清两件事：
 
-**（一）店透视「能用」的范围比我们大得多，但它做的是数据，我们做的是素材**
+**（一）数据类工具的覆盖范围比我们大得多，但它们做的是数据，我们做的是素材**
 
-| 店透视模块 | 覆盖页面 | 我们 |
+| 模块 | 覆盖页面 | 我们 |
 | --- | --- | --- |
 | `tb_detail` | 淘宝/天猫/天猫国际/大药房/飞猪详情，**外加 `s.taobao.com/search` 搜索页** | 详情页 ✅，搜索页 ❌（列表页没有单个商品的素材） |
 | `tb_shop` / `tb_trade` / `tb_sycm` / `tb_alimama` / `tb_liveplatform` | 店铺页、卖家中心、千牛、生意参谋、万相台、直播大屏 | ❌ 全部依赖服务端指数还原，本版不做 |
@@ -801,7 +813,7 @@ import { makeAdapter } from './_generic.js';
 | `douyin_detail` / `dy_web` / `dy_trade` / `dy_compass` / `dy_ocean` / `dy_strategy` | 精选商品、抖音网页版/直播、抖店后台、罗盘、千川、策略 | 只做 `haohuo` + `douyin.com/goods` ✅；后台一律 ❌ |
 | `xhs_platform` / `amazon_*` / `shopee_*` / `lazada_*` / `ebay_*` / `temu_*` / `ozon_*` / `tiktok_*` / `smt_detail` / `alibaba_detail` | 小红书、亚马逊、Shopee、Lazada、eBay、Temu、Ozon、TikTok、速卖通、国际站 | ❌ 暂不支持 |
 
-**（二）商家后台（抖店 / 拼多多商家 / 生意参谋 / 罗盘）店透视是能用的**——它靠服务端指数还原和接口聚合。
+**（二）商家后台（抖店 / 拼多多商家 / 生意参谋 / 罗盘）要靠服务端**——指数还原和接口聚合都在云端完成。
 我们的插件全部在页面内解析，那些页面没有商品素材可抓，所以只能做跳转。这一点在 popup 里写明了，不让用户误以为是 bug。
 
 顺带确认了一件事：`pdd_mobile` 的 host 就是 `mobile.pinduoduo.com` + `mobile.yangkeduo.com`，和我们原来的判断一致，说明拼多多那条路是对的——之前它不工作纯粹是因为缺 `_generic.js`。

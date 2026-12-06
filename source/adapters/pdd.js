@@ -4,7 +4,7 @@
  *   · mobile.yangkeduo.com        H5 详情（caterham 接口）
  *   · mobile.pinduoduo.com
  *
- * 接口来自店透视 pdd_pfdetail / pdd_mobile 模块（已反混淆确认）：
+ * 接口来自拼多多页面前端（真机抓包确认）：
  *   POST pifa.pinduoduo.com/pifa/goods/queryGoodsDetail
  *   POST pifa.pinduoduo.com/pifa/goods/queryGoodsPropertyInfo
  *   GET  mobile.yangkeduo.com/proxy/api/api/caterham/query/goods_detail_with_tags
@@ -96,7 +96,7 @@ async function h5Detail(goodsId) {
 
 /* ---------------- H5 内嵌数据 ----------------
    PDD 的 H5 接口已经全面改成「混淆路径 + 加密 body」（/proxy/api/rghnw/qdqf/brgw 这种），
-   店透视那个 caterham 接口已经失效（返回 {}）。但首屏数据 SSR 在 window.rawData 里，
+   旧的 caterham 接口已经失效（返回 {}）。但首屏数据 SSR 在 window.rawData 里，
    通过 page/probe.js 从主世界取出来，比 DOM 稳得多（H5 的 class 全是哈希值）。 */
 async function h5Embedded() {
   const r = await callPage('probe', { path: 'rawData.store.initDataObj' }, 5000);

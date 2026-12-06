@@ -7,7 +7,7 @@
  * 覆盖：Temu / eBay / Shopee / Lazada / Ozon / 速卖通 / 国际站 / TikTok Shop /
  *       纺织宝 / 3e3e / 微商赢 / 慧聪 / 其他杂项
  *
- * 全部纯 DOM 解析，无任何自有后端依赖（逆向确认：这些模块的自有数据接口为 0）。
+ * 全部纯 DOM 解析，无任何自有后端依赖（这些站点没有可用的数据接口）。
  */
 import { makeAdapter } from './_generic.js';
 import { formatPicUrl, callPage } from '../core/util.js';
@@ -53,7 +53,7 @@ const CFG = [
     title: ['.x-item-title__mainTitle', 'h1.x-item-title__mainTitle', 'h1'],
     shopName: ['.x-sellercard-atf__info__about-seller a', '[class*="seller"] a'],
     price: ['.x-price-primary', '[class*="price"]'],
-    /* 逆向 ebay_detail 的 Itm chunk 用 .ux-image-carousel-item.image-treatment.active.image img
+    /* eBay 的 Itm 主图用 .ux-image-carousel-item.image-treatment.active.image img
        定位主图（发布同款按钮挂在同一张图上），这个选择器比通配更准，放最前。 */
     thumbs: ['.ux-image-carousel-item.image-treatment.active.image img', '.ux-image-carousel-item img', '.ux-image-moshpit img', '#vi_main_img_fs img'],
     skuImgs: ['.x-msku__option-box img', '[class*="msku"] img'],
@@ -63,7 +63,7 @@ const CFG = [
   {
     key: 'shopee',
     label: 'Shopee',
-    /* 逆向 shopee_detail 注入 23 个 host：除 shopee.* 外还有 8 个 xiapibuy.com
+    /* Shopee 除 shopee.* 外还有 8 个 xiapibuy.com
        二级域、shopeehk.com、co.la / com.ar 等小语种站。原正则只认 shopee.，
        这些站全掉进 other 兜底，标签和选择器都不对。 */
     match: /(^|\.)shopee\.|(^|\.)xiapibuy\.com$|(^|\.)shopeehk\.com$/i,
@@ -79,7 +79,7 @@ const CFG = [
   {
     key: 'lazada',
     label: 'Lazada',
-    /* 逆向只列 www.lazada.sg 一个，但实际 Lazada 有 .com.my/.co.id/.co.th/.vn
+    /* Lazada 有 .com.my/.co.id/.co.th/.vn
        等多个站点，放宽到所有 lazada.* 避免漏站。 */
     match: /(^|\.)lazada\./i,
     picHost: /lazcdn\.com|slatic\.net|lazada/i,
@@ -112,7 +112,7 @@ const CFG = [
     title: ['h1', '[class*="product-title"]'],
     shopName: ['[class*="store-name"]', '[class*="shop-name"]'],
     price: ['[class*="product-price"]', '[class*="price"]'],
-    /* 逆向 smt_detail 的 getMainImageList() 原文选择器，哈希 class 是从真实 bundle 抄的：
+    /* 速卖通 getMainImageList() 的选择器，哈希 class 取自线上 bundle：
        .slider--img--kD4mIg7 / .image-view--previewBox--FyWaIlU /
        .magnifier--image--RM17RL2 / .pdp-info-left img / img[src*='alicdn.com'] */
     thumbs: ['.slider--img--kD4mIg7 img', '.image-view--previewBox--FyWaIlU img', '.magnifier--image--RM17RL2', '.pdp-info-left img', 'img[src*="alicdn.com"]', '[class*="gallery"] img', '[class*="carousel"] img'],
@@ -136,7 +136,7 @@ const CFG = [
   {
     key: 'tiktok',
     label: 'TikTok Shop',
-    /* 逆向 tiktok_detail 注入 shop.tiktok.com / shop-id.tokopedia.com 等，
+    /* TikTok Shop 覆盖 shop.tiktok.com / shop-id.tokopedia.com 等，
        原正则漏了 tokopedia（印尼站），补上。 */
     match: /(^|\.)tiktok\.com$|(^|\.)tiktokshop|(^|\.)tokopedia\.com$/i,
     picHost: /tiktokcdn|ibyteimg|byteimg/i,
@@ -156,7 +156,7 @@ const CFG = [
     title: ['h1', '[class*="title"]'],
     shopName: ['[class*="shop"] a', '[class*="company"]', '#store_name'],
     price: ['.goods-info > .price', '[class*="price"]'],
-    /* 逆向 fzb_detail Item chunk 的发布同款按钮从 _imageContainer/_footerSwiper 取主图 */
+    /* 纺织宝发布同款按钮从 _imageContainer/_footerSwiper 取主图 */
     thumbs: ['div[class*="_imageContainer"] div[class*="_footerSwiper"] img', '[class*="gallery"] img', '[class*="thumb"] img'],
     skuImgs: ['[class*="sku"] img'],
     descBoxes: ['[class*="desc"] img', '[class*="detail"] img'],
@@ -170,7 +170,7 @@ const CFG = [
     title: ['h1', '[class*="title"]'],
     shopName: ['.top-shop-info .name', '.p-shop .curr-shop', '[class*="shop"]', '[class*="company"]'],
     price: ['.cont>.price-num>.num', '[class*="price"]'],
-    /* 逆向 syw_detail Item chunk 从 small-img-list / product-info-box 取规格与主图 */
+    /* 3e3e 从 small-img-list / product-info-box 取规格与主图 */
     thumbs: ['ul.small-img-list > li.small-img-item > a > img', 'div.product-info-box li.small-img-item img', '[class*="gallery"] img', '[class*="thumb"] img'],
     skuImgs: ['.sku-wrap > li.sku-warp-li img', '[class*="sku"] img'],
     descBoxes: ['div.product-details-box div.details-item img.lazy', '[class*="desc"] img'],
@@ -197,7 +197,7 @@ const CFG = [
     title: ['h1', '[class*="title"]'],
     shopName: ['[class*="company"]', '[class*="shop"]', '.top-shop-info .name', '.p-shop .curr-shop'],
     price: ['[class*="price"]'],
-    /* 逆向 hbt_detail Item chunk：smallImg/#imageMenu 主图，#detail_img 详情图，
+    /* 慧聪：smallImg/#imageMenu 主图，#detail_img 详情图，
        #spec_color_list_div .coloritem / .sizeT 是规格项 */
     thumbs: ['div.smallImg > div#imageMenu > ul > li > a > img', 'div#em0 > span > img', '[class*="gallery"] img', '[class*="thumb"] img'],
     skuImgs: ['#spec_color_list_div .coloritem img', '.sizeT img', '[class*="sku"] img'],
@@ -219,7 +219,7 @@ const CFG = [
   }
 ];
 
-/* 跨平台兜底选择器：店透视 other_platform_detail 模块（79 个 host）就是靠这套通用规则吃下来的，
+/* 跨平台兜底选择器：这套通用规则能吃掉大部分改版站点，
    所以每个平台配置后面都挂上，避免站点改版后完全抓不到。 */
 const FALLBACK_THUMBS = [
   '[class*="gallery"] img', '[class*="carousel"] img', '[class*="swiper"] img',
@@ -263,7 +263,7 @@ const pick = () => {
    实测更稳的办法：图片真实地址在 data-src 里，主图挤在页面顶部轮播区，
    详情图在下方，按垂直位置分组 + 按 URL 去重，比认 class 可靠。
    广告位（upload_aimg/rec、upload_commimg/frontpage）要排掉，否则会混进素材。 */
-/* 店透视 temu_detail 的核心做法：getRawData() { return window.rawData?.store || {} }
+/* Temu 的商品数据：getRawData() { return window.rawData?.store || {} }
    商品数据在页面主世界，content script 读不到，要走 probe 桥。
    注意这些是 mobx store，初始大多为空，要等页面自己加载后才填值，
    所以它只能当「优先源」，拿不到还得靠 DOM 兜底。 */
@@ -382,7 +382,7 @@ export default {
     const b = pick();
     const r = await b.adapter.extract();
     if (b.cfg.key === 'temu') {
-      /* 顺序照店透视：先读 rawData（主世界），再用 DOM 补。
+      /* 顺序：先读 rawData（主世界），再用 DOM 补。
          rawData 是 mobx store，页面没加载完时是空的，所以必须留 DOM 兜底。 */
       const raw = await temuRawGoods();
       if (raw) {

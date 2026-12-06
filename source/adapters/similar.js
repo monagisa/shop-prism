@@ -1,12 +1,10 @@
 /**
- * adapters/similar.js —— 「同款货源」按钮挂载（照店透视 AllTrigger 模块 1:1 搬过来）
- *
- * 反编译来源：other_platform_detail/js__AllTrigger.e0d95d10.deob.js
+ * adapters/similar.js —— 「同款货源」按钮挂载
  *
  * 它做的是：在搜索页/列表页/详情页的商品卡片上插一个小按钮，点击跳「小天铺货 / ERP」。
  * 这套逻辑跟素材采集完全独立，所以单独一个文件，由 content_scripts 在页面加载后调用。
  *
- * 规则表结构（ Pe / Be / jn / ta / er 五个表，共 11 个 selectorGroups + 若干 detail 规则）：
+ * 规则表结构（五个平台表，共 11 个 selectorGroups + 若干 detail 规则）：
  *   mounted        已挂载标记选择器（用来去重）
  *   items          商品卡片选择器（数组，任意一个命中即可）
  *   image          卡片里取主图的选择器
@@ -21,7 +19,7 @@
  */
 
 /* ------------------------------------------------------------------ */
-/* 规则数据 —— 从反编译产物逐字抄录                                    */
+/* 规则数据                                    */
 /* ------------------------------------------------------------------ */
 
 const IMG_SIMPLE = ['img[srcset]', 'img[src]', 'img'];
@@ -239,7 +237,7 @@ const T_MERCADOLIBRE = {
   ]
 };
 
-/** 剩余站点：反编译里由同一套 mounted 逻辑驱动，但规则表是空/通用，用兜底卡片规则 */
+/** 剩余站点：同一套 mounted 逻辑驱动，规则表为空/通用，用兜底卡片规则 */
 const T_GENERIC = {
   jumpType: '小天erp',
   hosts: ['52dsy.com', 'jp0663.com', 'chinagoods.com', 'yiwugo.com', 'vip.com', 'chuhaijiang.com', 'fastmoss.com', 'cc.oceanengine.com', 'pipiads.com', 'kalodata.com', 'shein.com'],
@@ -257,7 +255,7 @@ const T_GENERIC = {
 export const SIMILAR_TABLES = [T_ALLEGRO, T_CHANMAMA, T_TIKTOK, T_FEIGUA, T_MERCADOLIBRE, T_GENERIC];
 
 /* ------------------------------------------------------------------ */
-/* 挂载引擎 —— 对应反编译里的 or() / sr / cr()                          */
+/* 挂载引擎                          */
 /* ------------------------------------------------------------------ */
 
 /** 从多选择器里取第一个命中元素（we.g） */
@@ -307,7 +305,7 @@ function pathMatch(pathname, regs) {
   return regs.some((re) => re.test(pathname));
 }
 
-/* 反编译原文里的跳转表与默认配置（SimilarGoodsActionBtn.data） */
+/* 跳转表与默认配置（SimilarGoodsActionBtn.data） */
 const PAGE_URL_MAP = {
   小天分销: 'https://ufuwu.1688.com/page/fuwu_work_isv_container.htm?appkey=5190416&',
   小天铺货: 'https://puhuo.huitun.com/goods_restock?',
@@ -315,7 +313,7 @@ const PAGE_URL_MAP = {
 };
 
 /**
- * 按反编译的 handleLink() 拼 URL：
+ * 拼 URL：
  *   `${pageUrlMap[jumpUrlType]}itemUrls=${encodeURIComponent(img)}` +
  *   (platform ? `&platform=${platform}` : '')
  *
@@ -329,8 +327,8 @@ export function buildJumpUrl(img, jumpType = '小天铺货', platform = '') {
 }
 
 /**
- * 小天ERP：反编译里是打开一个「以图搜款」弹层（Ali1688SourceModal），
- * 它依赖店透视后端 tzsapi.diantoushi.com，我们无法复刻。
+ * 小天ERP：原本还有一个「以图搜款」弹层（Ali1688SourceModal），
+ * 它依赖一个独立的图搜后端 tzsapi.diantoushi.com，纯前端做不到。
  * 降级为直接打开 ERP 页面并带上图地址——至少不丢数据。
  */
 function openErp(img) {
@@ -384,7 +382,7 @@ function makeButton(imgSrc, jumpType = '小天铺货', platform = '', btnText = 
 
 /**
  * 卡片型挂载（or）
- * 对应反编译：groups.forEach → allOf(items) → 去重 → image → container → append
+ * 流程：groups.forEach → allOf(items) → 去重 → image → container → append
  */
 function mountGroups(rule, jumpType, platform) {
   let count = 0;

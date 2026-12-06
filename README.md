@@ -2,7 +2,7 @@
 
 **电商商品素材与评价数据工作台** · Manifest V3 浏览器扩展
 
-[![version](https://img.shields.io/badge/version-1.27.5-1a1d21)](https://github.com/monagisa/shop-prism/releases)
+[![version](https://img.shields.io/badge/version-1.27.7-1a1d21)](https://github.com/monagisa/shop-prism/releases)
 [![manifest](https://img.shields.io/badge/Manifest-V3-0f1115)](https://developer.chrome.com/docs/extensions/develop/migrate)
 [![license](https://img.shields.io/badge/license-MIT-22c55e)](./LICENSE)
 
@@ -132,9 +132,9 @@
 | 其他 | 纺织宝、3e3e、微商赢、慧聪，以及通用兜底规则 |
 
 国内批发 / 垂类站点由 `source/adapters/domestic.js` 统一处理（一张配置表，按 host 选规则）。
-规则参考店透视 `other_platform_detail` 模块的采集器逐站核对后用我们的格式重写；
-纯 DOM 解析，不依赖它的 `#data-show[data-product_id]` 和 `/default/product/show_info` 接口，
-因此不需要登录态与 cookie，代价是没有它的颜色/尺码 SKU 笛卡尔组合（我们只取参数表 `pairs`）。
+逐站核对过页面结构，全部走纯 DOM 解析，不依赖站点的 `#data-show[data-product_id]` 与
+`/default/product/show_info` 私有接口，因此不需要登录态与 cookie；
+代价是只取参数表 `pairs`，不做颜色 × 尺码的 SKU 笛卡尔组合。
 
 已真机跑通：17货源（6 主图 / 25 详情图 / 标题 / 店铺 / 发货地 / 价格区间）。
 苏宁、当当、找家纺因登录态 / 滑动验证 / 雷池 WAF，本机未能验证。
@@ -158,16 +158,16 @@
 
 ### 同款货源按钮
 
-照店透视 AllTrigger 模块的 21 组 `selectorGroups` 完整移植（`source/adapters/similar.js`）。
-在支持平台的搜索页 / 列表页 / 详情页商品卡片上挂一个「同款」按钮，点击跳小天铺货。
+在支持平台的搜索页 / 列表页 / 详情页商品卡片上挂一个「同款」按钮，点击跳小天铺货
+（`source/adapters/similar.js`，21 组 `selectorGroups`）。
 规则覆盖 Allegro、蝉妈妈、TikTok Shop 达人后台、飞瓜、美客多，另有通用兜底。
-跳转参数与反编译原文一致：`itemUrls=<图片URL>`，飞瓜另带 `&platform=dd`；
+跳转参数：`itemUrls=<图片URL>`，飞瓜另带 `&platform=dd`；
 三种跳转类型（小天分销 / 小天铺货 / 小天ERP）都实现了。
 异步渲染的站点由 MutationObserver 自动补挂。这个按钮与素材采集完全独立。
 
 ### 统一商品模型
 
-国内批发适配器额外输出 `product` 字段（`source/adapters/model.js`），结构与店透视一致：
+国内批发适配器额外输出 `product` 字段（`source/adapters/model.js`），字段如下：
 
 ```
 productId / productUrl / title / sellerName / categoryId / categoryNamePath
@@ -176,7 +176,7 @@ skus: [{skuId, price, stock, imageUrl, specs:[{name, values}]}]
 mainImages / detailImages / min_price / max_price / sale_region
 ```
 
-接口采集（`source/adapters/collectors.js`）按反编译原文实现了 4 个独立采集器：
+接口采集（`source/adapters/collectors.js`）实现了 4 个独立采集器：
 
 | 平台 | 接口 | 鉴权 |
 | --- | --- | --- |

@@ -5,7 +5,7 @@
  *   detail  素材面板（主图 / 详情图 / SKU / 视频 / 评价）
  *   data    数据页面板（表格抓取 / 导出 CSV）
  *
- * 注册表来自 source/adapters/registry.js，是店透视 43 个模块 host 规则的归一化结果。
+ * 注册表来自 source/adapters/registry.js，是 43 个模块 host 规则的归一化结果。
  */
 (function () {
   if (window.top !== window.self) return;
@@ -377,7 +377,7 @@
     await mountDetail(mod);
   };
 
-  /* 「同款货源」按钮：照店透视 AllTrigger 的 21 组规则挂载。
+  /* 「同款货源」按钮：21 组规则挂载。
      与面板完全独立，失败不影响采集。document_start 时 body 还没建好，必须等 DOM ready。 */
   const mountSimilar = async () => {
     try {

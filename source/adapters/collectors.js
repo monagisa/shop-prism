@@ -1,5 +1,5 @@
 /**
- * adapters/collectors.js —— 4 个国内平台的接口采集器（照反编译 1:1 实现）
+ * adapters/collectors.js —— 4 个国内平台的接口采集器
  *
  * 来源：other_platform_detail.deob.js 里的 collectProduct 工厂调用。
  *   - 59ds      : POST api.59ds.com/api/ware/info/  + Admin-Token
@@ -7,7 +7,7 @@
  *   - suning    : 页面内嵌 config + JSONP 价格接口
  *   - dangdang  : 页面内嵌 prodSpuInfo + JSONP product-info/detail
  *
- * 统一输出 finalizeProduct() 的店透视模型。
+ * 统一输出 finalizeProduct() 的商品模型。
  */
 import { finalizeProduct } from './model.js';
 
@@ -135,7 +135,7 @@ function priceOf(...cands) {
   return NaN;
 }
 
-/** 颜色 × 尺码笛卡尔组合（59ds 反编译里的核心） */
+/** 颜色 × 尺码笛卡尔组合（59ds 的核心） */
 function cartesian(colors, sizes) {
   const out = [];
   for (const c of colors) for (const s of sizes) out.push({ color: c, size: s });
@@ -154,7 +154,7 @@ async function adminToken() {
   return r && r.value ? r.value : '';
 }
 
-/** 解析颜色/尺码（反编译 _0x25c471：字符串 / 对象 / 数组都兼容） */
+/** 解析颜色/尺码（字符串 / 对象 / 数组都兼容） */
 function parseVariants(raw) {
   if (raw == null) return [];
   let v = raw;
@@ -192,7 +192,7 @@ export async function collect59ds(url) {
   const sizes = parseVariants(w.sizes || raw.sizes);
   const colorImg = new Map(colors.filter((c) => c.image).map((c) => [c.name, c.image]));
 
-  /* 反编译：有 skus 用它，没有就颜色 × 尺码展开 */
+  /* 有 skus 用它，没有就颜色 × 尺码展开 */
   let skuInfo = parseVariants(w.skus || raw.skus);
   if (!skuInfo.length) {
     skuInfo = cartesian(colors, sizes).map((x) => ({
@@ -231,7 +231,7 @@ export async function collect59ds(url) {
 /* 找家纺                                                               */
 /* ------------------------------------------------------------------ */
 
-/** 反编译原文：固定盐 + 按键排序拼接 */
+/** 签名：固定盐 + 按键排序拼接 */
 function zjfParams(token) {
   const p = {
     AppVersion: '3.56',
@@ -289,7 +289,7 @@ export async function collectZhaojiafang(url) {
 /* 苏宁易购                                                             */
 /* ------------------------------------------------------------------ */
 
-/** 从页面 HTML 里抠出内嵌 config（反编译 _0x2c9ad9 的等价实现） */
+/** 从页面 HTML 里抠出内嵌 config */
 function suningConfig(html, url) {
   const m = html.match(/(?:var\s+)?config\s*=\s*(\{[\s\S]{20,8000}?\});/);
   if (!m) return null;
@@ -305,7 +305,7 @@ export async function collectSuning(url) {
   const cfg = suningConfig(html, url);
   if (!cfg || !cfg.vendorCode) return null;
 
-  /* 地区 ID：反编译用 window.sn.lesCityId，默认 025 / 0250101 */
+  /* 地区 ID：取 window.sn.lesCityId，默认 025 / 0250101 */
   const sn = (typeof window !== 'undefined' && window.sn) || {};
   const city = /^\d+$/.test(String(sn.lesCityId || '')) ? String(sn.lesCityId) : '025';
   const street = /^\d+$/.test(String(sn.lesStreetId || ''))
@@ -354,7 +354,7 @@ export async function collectSuning(url) {
 /* 当当网                                                               */
 /* ------------------------------------------------------------------ */
 
-/** 反编译：product.dangdang.com/index.php?r=callback/<name>&<params> */
+/** product.dangdang.com/index.php?r=callback/<name>&<params> */
 async function dangdangApi(name, params, referer) {
   const qs = new URLSearchParams({ r: 'callback/' + name, ...params });
   const txt = await getText('https://product.dangdang.com/index.php?' + qs, referer, { 'X-Requested-With': 'XMLHttpRequest' });

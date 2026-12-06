@@ -31,8 +31,8 @@ export function uniq(arr) {
 }
 
 /** img 上可能挂原图的属性名（懒加载站点各平台不同）
- *  属性表参照店透视 other_platform_detail 模块的用法：data-src / data-original /
- *  data-lazy / data-original-src / data-srcset 是他们跨平台最常吃的五个。 */
+ *  常见属性名：data-src / data-original /
+ *  data-lazy / data-original-src / data-srcset，这五个覆盖绝大多数懒加载站点。 */
 const IMG_ATTRS = [
   'src', 'data-src', 'data-lazy-src', 'data-lazyload-org-src', 'data-lazy-img',
   'data-ks-lazyload', 'data-original', 'data-original-src', 'data-url', 'data-img',
@@ -256,7 +256,7 @@ export function fieldByLabel(labels = [], rootSel = '') {
  *   'dl'        → 每对 `<dt>材质</dt><dd>涤纶</dd>`
  *   'li'        → 每项 `材质：涤纶`（冒号分隔）
  *
- * 店透视把这块统一成 `attributes: [{name, value}]`，我们照同样结构输出。
+ * 统一成 `attributes: [{name, value}]` 输出。
  */
 export function pairsFromDom(selectors = [], maxItems = 40) {
   const out = [];
@@ -411,7 +411,7 @@ export function makeAdapter(cfg) {
         skus,
         descImages,
         extra: buildExtra(cfg, pairs),
-        /* 店透视统一模型：只有 domestic 适配器传了 toModel，其它平台为 undefined */
+        /* 统一模型：只有 domestic 适配器传了 toModel，其它平台为 undefined */
         product: cfg.toModel ? cfg.toModel(domItem) : undefined
       };
     }

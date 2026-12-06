@@ -6,7 +6,7 @@
  *   2) 页面内嵌数据
  *   3) DOM 解析
  *
- * 接口来自店透视 jd_detail 模块（已反混淆确认）：
+ * 接口来自京东详情页前端（真机抓包确认）：
  *   · description/channel        → 详情图（传 mainSkuId / skuId，不用点「商品详情」tab）
  *   · ware/image/getPlayUrl      → 主图视频
  *   · mshop/BatchGetShopInfoByVenderId → 店铺名 / venderId
@@ -152,7 +152,7 @@ const base = makeAdapter({
   label: '京东',
   hosts: [
     'item.jd.com', 'item.m.jd.com', 'item.jd.hk', 'npcitem.jd.hk',
-    /* 与店透视 jd_detail 模块对齐：这几个域名是同一套详情页 DOM，只是站点不同 */
+    /* 这几个域名是同一套详情页 DOM，只是站点不同 */
     'i-item.jd.com', 'ic-item.jd.com', 'item.yiyaojd.com', 'item.jkcsjd.com', 'item.jingdonghealth.cn'
   ],
   platformName: () => '京东',

@@ -1,15 +1,15 @@
 /**
- * adapters/model.js —— 店透视统一商品数据模型（1:1 搬过来）
+ * adapters/model.js —— 统一商品数据模型
  *
- * 反编译来源：other_platform_detail.deob.js
- *   _0x15773d  校验 + min_price/max_price
- *   _0x2600c0  SKU 归一（skuId / price / stock / imageUrl / specs）
- *   _0x280001  attributes 归一（同名合并、品牌补进属性）
- *   _0x4131    categoryNamePath 推导
- *   _0x58dd34  categoryId 推导
- *   _0x15c75d  递归去掉 undefined
+ * 六个纯函数：
+ *   finalizeProduct     校验 + min_price/max_price
+ *   normalizeSku        SKU 归一（skuId / price / stock / imageUrl / specs）
+ *   normalizeAttributes attributes 归一（同名合并、品牌补进属性）
+ *   categoryPath        categoryNamePath 推导
+ *   categoryId          categoryId 推导
+ *   stripUndefined      递归去掉 undefined
  *
- * 店透视输出：
+ * 输出结构：
  *   { productId, productUrl, title, originPlatform, sellerName, categoryId,
  *     categoryNamePath, attributes:[{name,values}], skus:[{skuId,price,stock,imageUrl,specs}],
  *     mainImages, detailImages, min_price:{currency,price}, max_price:{currency,price}, sale_region }
@@ -120,7 +120,7 @@ export function normalizeSku(sku, product, picFn = (x) => x) {
 
 /**
  * 校验 + 价格区间（_0x15773d）
- * 店透视在这里会抛错（标题/主图/规格/价格缺失）；我们返回 issues 让调用方决定。
+ * 校验不通过时不抛错，返回 issues 让调用方决定。
  */
 export function finalizeProduct(raw, platformLabel, currency = 'CNY', picFn = (x) => x) {
   const issues = [];

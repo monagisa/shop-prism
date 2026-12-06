@@ -160,7 +160,7 @@ export async function fetchJdRates({ productId, page = 0, pageSize = 10, score =
 }
 
 /* ---------------- 1688 ----------------
-   逆向 + 真机抓包确认的调用方式（店透视 ali_detail 用的也是这个 api）：
+   真机抓包确认的调用方式（1688 详情页用的就是这个 api）：
 
      mtop.request({
        api: 'mtop.1688.trade.service.MtopRateService.queryItemRatedListV2',

@@ -1,7 +1,7 @@
 /**
  * adapters/ali1688.js —— 1688 商品详情页（detail.1688.com/offer/xxx.html）
  *
- * 数据来源（对齐店透视 ali_detail 模块）：
+ * 数据来源（1688 详情页）：
  *   · 详情图：页面变量 context.result.data.description.fields.detailUrl → 远程 HTML 里抽 <img>
  *   · 主图 / SKU：DOM
  *
