@@ -48,43 +48,58 @@ const CSS = `
 .spl-empty{padding:28px 16px;text-align:center;color:var(--sp-muted,#6b7280);line-height:1.7}
 .spl-foot{padding:8px 12px;border-top:1px solid var(--sp-line,rgba(15,17,21,.1));color:var(--sp-muted,#6b7280);font-size:11px;flex:0 0 auto}
 
-/* 收起后的小胶囊：面板 × 不是「关掉」，是缩成这一颗，随时点回来 */
-.spl-pill{position:fixed;right:14px;top:96px;z-index:2147483000;display:flex;align-items:center;gap:7px;
-  height:30px;padding:0 12px;border-radius:999px;background:var(--sp-bg,#fff);
-  border:1px solid var(--sp-line-strong,rgba(15,17,21,.22));box-shadow:0 6px 20px rgba(15,17,21,.14);
-  cursor:pointer;user-select:none;font:12px/1 var(--sp-font,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif);
-  color:var(--sp-ink,#0f1115);transition:transform .12s,box-shadow .12s}
-.spl-pill:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(15,17,21,.18)}
-.spl-pill .dot{width:6px;height:6px;border-radius:50%;background:var(--sp-action,#0551fd);flex:0 0 auto}
-.spl-pill .n{color:var(--sp-muted,#6b7280);font-variant-numeric:tabular-nums}
+/* 收起后的小竖条：与素材面板折叠条同款（石墨底 + 两个灰色圆角方块） */
+.spl-rail{position:fixed;right:14px;top:96px;z-index:2147483000;display:flex;flex-direction:column;
+  align-items:center;gap:6px;padding:8px 6px;background:#1a1d21;border-radius:10px;
+  box-shadow:0 4px 18px rgba(15,23,42,.2);user-select:none}
+.spl-rail .spl-ball{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.18);
+  color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:background .15s}
+.spl-rail .spl-ball:hover{background:rgba(255,255,255,.32)}
+.spl-rail .spl-ball svg{display:block;width:17px;height:17px}
 .spl-wrap[hidden]{display:none!important}
 `;
 
 let state = { items: [], checked: new Set(), platform: null };
 
-/* 收起后靠这颗胶囊回来；popup 里的「打开面板」也走 openListPanel() */
+/* 收起后靠这根竖条回来；popup 里的「打开面板」也走 openListPanel() */
 const PILL_ID = 'dts_item_pill';
 let currentMod = null;
 
-/** 收起：面板隐藏，换成一颗小胶囊 */
+/* 与素材面板 MARK 同一个棱镜图标（白三角 + 三色分光） */
+const MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4 4 18.8h16L12 4.4Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M1.4 11.7h4.9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M14.9 9.7 22.5 5.6" stroke="#ffdf8a" stroke-width="1.7" stroke-linecap="round"/><path d="M16.2 11.9h6.3" stroke="#9bf0be" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 14.1 22.5 18.2" stroke="#ffb3b3" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+const REFRESH = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.1 8a5.1 5.1 0 1 1-1.55-3.63" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.3 2.7v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/** 收起：面板隐藏，换成素材面板同款的小竖条 */
 function collapse(root) {
   root.hidden = true;
   if (document.getElementById(PILL_ID)) return syncPill();
-  const pill = document.createElement('div');
-  pill.id = PILL_ID;
-  pill.className = 'spl-pill';
-  pill.title = '点开商品列表';
-  pill.innerHTML = '<span class="dot"></span><span>商品列表</span><span class="n"></span>';
-  pill.addEventListener('click', expand);
-  document.body.appendChild(pill);
+  const rail = document.createElement('div');
+  rail.id = PILL_ID;
+  rail.className = 'spl-rail';
+  rail.innerHTML = `<span class="spl-ball" data-rail="expand">${MARK}</span>
+    <span class="spl-ball" data-rail="refresh">${REFRESH}</span>`;
+  rail.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-rail]');
+    if (!b) return;
+    if (b.getAttribute('data-rail') === 'refresh') {
+      expand();
+      const r = document.getElementById(ROOT_ID);
+      if (r) refresh(r);
+      return;
+    }
+    expand();
+  });
+  document.body.appendChild(rail);
   syncPill();
 }
 
+/** 只更新 tooltip 里的条数（竖条上不显示文字，和素材面板一致） */
 function syncPill() {
-  const pill = document.getElementById(PILL_ID);
-  if (!pill) return;
-  const n = pill.querySelector('.n');
-  if (n) n.textContent = state.items.length ? String(state.items.length) : '';
+  const rail = document.getElementById(PILL_ID);
+  if (!rail) return;
+  const b = rail.querySelector('[data-rail="expand"]');
+  if (b) b.title = state.items.length ? `展开商品列表（${state.items.length} 个）` : '展开商品列表';
 }
 
 /** 展开：把胶囊收掉，面板显示出来 */
