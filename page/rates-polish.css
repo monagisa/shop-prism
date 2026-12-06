@@ -788,7 +788,9 @@ table.rt tbody td.c-idx { font-size: 12px !important; }
 .tool-row { padding: 8px 12px !important; }
 
 /* ===== 工具行单行 + 批量下载菜单（v1.12.1） ===== */
-.tool-row { flex-wrap: nowrap; gap: 10px; }
+/* position:relative 是给 .dlset 当锚点用的：之前它是 static，
+   .dlset 会锚到更外层（比视口还宽）的容器上，right:0 直接溢出右边被裁掉。 */
+.tool-row { flex-wrap: nowrap; gap: 10px; position: relative; }
 .tool-row .search { flex: 0 1 200px; min-width: 120px; }
 .tool-row .search input { width: 100%; }
 .bulk-wrap { position: relative; display: inline-flex; }
