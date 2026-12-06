@@ -84,6 +84,17 @@
   .st-act:hover { background: var(--sp-surface-2); }
   .st-act:active { transform: translateY(1px); }
 
+  /* 列表面板被收起 / 关掉后的重新打开入口 */
+  .st-open {
+    display: block; margin: 8px 12px 0; width: calc(100% - 24px); height: 30px;
+    border: 1px solid var(--sp-action, #0551fd); border-radius: var(--sp-r-btn);
+    background: var(--sp-action, #0551fd); color: #fff;
+    font: 500 12px/1 var(--sp-font); cursor: pointer;
+    transition: filter var(--sp-dur) var(--sp-ease);
+  }
+  .st-open:hover { filter: brightness(1.06); }
+  .st-open[hidden] { display: none; }
+
   /* ---------- 分组 ---------- */
   .sec { padding: 14px 12px 0; }
   .sec-hd {
@@ -159,6 +170,8 @@
     </div>
     <button class="st-act" id="stAct" hidden>刷新</button>
   </div>
+
+  <button class="st-open" id="stOpen" hidden>打开商品列表面板</button>
 
   <div class="sec">
     <div class="sec-hd"><span>常用平台</span><span class="tip">详情页自动出面板</span></div>

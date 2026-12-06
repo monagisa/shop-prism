@@ -76,7 +76,9 @@ bindFold('btnMore', 'foldBuyer');
 bindFold('btnSeller', 'foldSeller');
 
 /* ---------------- 当前页状态 ---------------- */
-function setState(kind, title, sub, { icon, refresh } = {}) {
+let TAB_ID = null;
+
+function setState(kind, title, sub, { icon, refresh, open } = {}) {
   const box = document.getElementById('st');
   box.className = 'st' + (kind ? ' ' + kind : '');
   document.getElementById('stIco').textContent = icon || (kind === 'ok' ? '✓' : kind === 'warn' ? '!' : '–');
@@ -86,6 +88,17 @@ function setState(kind, title, sub, { icon, refresh } = {}) {
   act.hidden = !refresh;
   if (refresh) {
     act.onclick = () => { chrome.tabs.reload(); window.close(); };
+  }
+  const op = document.getElementById('stOpen');
+  op.hidden = !open;
+  if (open) {
+    op.onclick = () => {
+      if (!TAB_ID) return;
+      chrome.tabs.sendMessage(TAB_ID, { action: 'DTS_OPEN_LIST' }, () => {
+        void chrome.runtime.lastError;
+        window.close();
+      });
+    };
   }
 }
 
@@ -102,11 +115,12 @@ const pingTab = (tabId) => new Promise((resolve) => {
   }
 });
 
-const MODE_LABEL = { detail: '素材面板', data: '数据页面板' };
+const MODE_LABEL = { detail: '素材面板', data: '数据页面板', list: '商品列表面板' };
 
 (async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab) return;
+  TAB_ID = tab.id || null;
   let host = '';
   try { host = new URL(tab.url).hostname; } catch (e) { /* ignore */ }
 
@@ -115,6 +129,19 @@ const MODE_LABEL = { detail: '素材面板', data: '数据页面板' };
   if (ping && ping.ok && ping.mode) {
     const modeText = MODE_LABEL[ping.mode] || ping.mode;
     const where = host ? `<b>${host}</b> · ` : '';
+
+    /* 列表页：不管现在开着还是收起了，都给一个「打开面板」的按钮 */
+    if (ping.mode === 'list') {
+      if (ping.mounted) {
+        setState('ok', `${modeText}已就绪`, `${where}在页面右侧，点 × 会收成小胶囊`, { open: true });
+      } else if (ping.collapsed) {
+        setState('warn', `${modeText}已收起`, `${where}点下面的按钮展开`, { open: true });
+      } else {
+        setState('warn', `${modeText}未打开`, `${where}点下面的按钮打开`, { open: true });
+      }
+      return;
+    }
+
     if (ping.mounted) {
       setState('ok', `${modeText}已就绪`, `${where}在页面右侧，可拖动调整位置`);
     } else if (ping.detail) {

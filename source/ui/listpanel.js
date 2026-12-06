@@ -47,9 +47,64 @@ const CSS = `
 .spl-price{color:#e5484d;font-weight:600}
 .spl-empty{padding:28px 16px;text-align:center;color:var(--sp-muted,#6b7280);line-height:1.7}
 .spl-foot{padding:8px 12px;border-top:1px solid var(--sp-line,rgba(15,17,21,.1));color:var(--sp-muted,#6b7280);font-size:11px;flex:0 0 auto}
+
+/* 收起后的小胶囊：面板 × 不是「关掉」，是缩成这一颗，随时点回来 */
+.spl-pill{position:fixed;right:14px;top:96px;z-index:2147483000;display:flex;align-items:center;gap:7px;
+  height:30px;padding:0 12px;border-radius:999px;background:var(--sp-bg,#fff);
+  border:1px solid var(--sp-line-strong,rgba(15,17,21,.22));box-shadow:0 6px 20px rgba(15,17,21,.14);
+  cursor:pointer;user-select:none;font:12px/1 var(--sp-font,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif);
+  color:var(--sp-ink,#0f1115);transition:transform .12s,box-shadow .12s}
+.spl-pill:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(15,17,21,.18)}
+.spl-pill .dot{width:6px;height:6px;border-radius:50%;background:var(--sp-action,#0551fd);flex:0 0 auto}
+.spl-pill .n{color:var(--sp-muted,#6b7280);font-variant-numeric:tabular-nums}
+.spl-wrap[hidden]{display:none!important}
 `;
 
 let state = { items: [], checked: new Set(), platform: null };
+
+/* 收起后靠这颗胶囊回来；popup 里的「打开面板」也走 openListPanel() */
+const PILL_ID = 'dts_item_pill';
+let currentMod = null;
+
+/** 收起：面板隐藏，换成一颗小胶囊 */
+function collapse(root) {
+  root.hidden = true;
+  if (document.getElementById(PILL_ID)) return syncPill();
+  const pill = document.createElement('div');
+  pill.id = PILL_ID;
+  pill.className = 'spl-pill';
+  pill.title = '点开商品列表';
+  pill.innerHTML = '<span class="dot"></span><span>商品列表</span><span class="n"></span>';
+  pill.addEventListener('click', expand);
+  document.body.appendChild(pill);
+  syncPill();
+}
+
+function syncPill() {
+  const pill = document.getElementById(PILL_ID);
+  if (!pill) return;
+  const n = pill.querySelector('.n');
+  if (n) n.textContent = state.items.length ? String(state.items.length) : '';
+}
+
+/** 展开：把胶囊收掉，面板显示出来 */
+function expand() {
+  const pill = document.getElementById(PILL_ID);
+  if (pill) pill.remove();
+  const root = document.getElementById(ROOT_ID);
+  if (root) {
+    root.hidden = false;
+    refresh(root);
+    return;
+  }
+  /* 面板被彻底移除（比如换页），重新挂一次 */
+  if (currentMod) mountListPanel(currentMod);
+}
+
+/** 给 popup / 内容脚本用的对外入口 */
+export function openListPanel() {
+  expand();
+}
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,6 +171,7 @@ function refresh(root) {
   }
   renderList(root);
   updateBar(root);
+  syncPill();
 }
 
 function updateBar(root) {
@@ -139,7 +195,10 @@ function csvOf(items) {
 }
 
 export function mountListPanel(mod) {
-  if (document.getElementById(ROOT_ID)) return;
+  currentMod = mod;
+
+  /* 已经挂过：可能是收起了，直接展开，不要重复插一份 */
+  if (document.getElementById(ROOT_ID)) { expand(); return; }
 
   if (!document.getElementById(CSS_ID)) {
     const st = document.createElement('style');
@@ -184,7 +243,7 @@ export function mountListPanel(mod) {
   root.addEventListener('click', async (ev) => {
     const t = ev.target;
 
-    if (t.matches('[data-act="close"]')) { root.remove(); return; }
+    if (t.matches('[data-act="close"]')) { collapse(root); return; }
     if (t.matches('[data-act="refresh"]')) { refresh(root); tip('已重新扫描'); return; }
 
     /* 点标题开新标签 */

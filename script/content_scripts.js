@@ -116,15 +116,24 @@
         try {
           if (msg.action === 'DTS_PING') {
             const m = CURRENT.mod;
+            const root = document.getElementById('dts_item');
             return reply({
               ok: true,
               platform: (m && m.adapter) || '',
               module: (m && m.name) || '',
               mode: (m && m.mode) || '',
-              mounted: !!document.getElementById('dts_item'),
+              mounted: !!root && !root.hidden,
+              collapsed: !!root && !!root.hidden,
               detail: CURRENT.adapter ? isDetailPage() : false,
               url: location.href
             });
+          }
+          /* popup 里的「打开面板」：列表页被收起/关掉后从外部叫回来 */
+          if (msg.action === 'DTS_OPEN_LIST') {
+            const m = CURRENT.mod;
+            if (!m || m.mode !== 'list') return reply({ ok: false, error: '当前页不是商品列表页' });
+            await mountList(m);
+            return reply({ ok: true });
           }
           if (msg.action === 'DTS_ITEM') {
             const a = CURRENT.adapter;
