@@ -4,14 +4,15 @@
  */
 import { extractRoots } from '../core/suggest.js';
 import { downloadFiles } from '../core/downloader.js';
+import { encodeGbkUri } from '../core/util.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const SOURCES = [
-  { name: '1688 源头货源', tag: '批发首选', url: (q) => `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(q)}` },
-  { name: '拼多多批发', tag: '件发比价', url: (q) => `https://pifa.pinduoduo.com/search?keyword=${encodeURIComponent(q)}` },
-  { name: '淘宝同款比价', tag: '零售参考', url: (q) => `https://s.taobao.com/search?q=${encodeURIComponent(q)}` },
-  { name: '京东同款搜索', tag: '标品比价', url: (q) => `https://search.jd.com/Search?keyword=${encodeURIComponent(q)}` },
+  { name: '1688 源头货源', tag: '批发首选', url: (q) => `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeGbkUri(q)}&n=y` },
+  { name: '拼多多批发', tag: '件发比价', url: (q) => `https://pifa.pinduoduo.com/search?word=${encodeURIComponent(q)}&keyword=${encodeURIComponent(q)}` },
+  { name: '淘宝同款比价', tag: '零售参考', url: (q) => `https://s.taobao.com/search?q=${encodeURIComponent(q)}&ie=utf8` },
+  { name: '京东同款搜索', tag: '标品比价', url: (q) => `https://search.jd.com/Search?keyword=${encodeURIComponent(q)}&enc=utf-8` },
   { name: '义乌购货源', tag: '小商品', url: (q) => `https://www.yiwugo.com/search/s.html?q=${encodeURIComponent(q)}` },
   { name: '亚马逊同款', tag: '跨境参考', url: (q) => `https://www.amazon.com/s?k=${encodeURIComponent(q)}` }
 ];
@@ -100,7 +101,7 @@ export function openSourcingModal({ data, toast, onClose }) {
       const q = (qInput.value || '').trim();
       if (!q) { if (toast) toast('请输入搜索关键词', 'warning'); return; }
       const item = SOURCES[Number(srcCard.getAttribute('data-src'))];
-      if (item) window.open(item.url(q), '_blank');
+      if (item) window.open(item.url(q), '_blank', 'noopener,noreferrer');
       return;
     }
 

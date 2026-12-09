@@ -1,7 +1,7 @@
 /**
  * ui/qa.js —— 商品「问大家」Q&A 提取与导出弹窗
  */
-import { fetchQA } from '../core/qa.js';
+import { fetchQA, activatePageQA } from '../core/qa.js';
 import { safeName } from '../core/util.js';
 import { downloadText } from '../core/downloader.js';
 import { downloadXlsx } from '../core/xlsx.js';
@@ -50,7 +50,7 @@ export function openQAModal({ adapter, data, toast, onClose }) {
   const btnCsv = mask.querySelector('[data-act="csv"]');
   const btnXlsx = mask.querySelector('[data-act="xlsx"]');
 
-  const state = { questions: [], tags: [], source: '' };
+  const state = { questions: [], tags: [], source: '', canActivatePage: false, errorHint: '' };
 
   function getFiltered() {
     const q = qInput.value.trim().toLowerCase();
@@ -70,11 +70,21 @@ export function openQAModal({ adapter, data, toast, onClose }) {
       .join('');
 
     if (!list.length) {
-      bd.innerHTML = `<div class="sp-modal-empty">${
-        state.questions.length
-          ? '没有匹配该关键词的问答'
-          : '暂未获取到「问大家」数据（该商品可能暂无提问，或需要登录后刷新重试）'
-      }</div>`;
+      if (state.questions.length) {
+        bd.innerHTML = `<div class="sp-modal-empty">没有匹配该关键词的问答</div>`;
+      } else {
+        const riskTip = /RGV587|FAIL_SYS_SESSION|LOGIN/i.test(state.errorHint || '')
+          ? '（接口触发风控或需登录）'
+          : '（该商品可能暂无提问，或页面尚未展开「问大家」模块）';
+        bd.innerHTML = `<div class="sp-modal-empty">
+          <div>暂未获取到「问大家」数据${riskTip}</div>
+          ${state.canActivatePage ? `
+            <div style="margin-top:12px">
+              <button class="sp-btn sp-btn--primary sp-btn--sm" data-act="activate">展开页面「问大家」并同步</button>
+            </div>` : `
+            <div style="margin-top:8px;font-size:11.5px;color:#94a3b8">提示：先在商品页下滑点击「问大家」展开提问列表，再点下方「重新抓取」即可同步导出</div>`}
+        </div>`;
+      }
       note.textContent = `共 0 条问答`;
       return;
     }
@@ -113,6 +123,8 @@ export function openQAModal({ adapter, data, toast, onClose }) {
       state.questions = r.questions || [];
       state.tags = r.tags || [];
       state.source = r.source || '';
+      state.canActivatePage = !!r.canActivatePage;
+      state.errorHint = r.errorHint || '';
       render();
     } catch (e) {
       bd.innerHTML = `<div class="sp-modal-empty">获取失败：${esc((e && e.message) || e)}</div>`;
@@ -151,6 +163,12 @@ export function openQAModal({ adapter, data, toast, onClose }) {
     }
     const act = e.target.closest('[data-act]')?.getAttribute('data-act');
     if (act === 'refresh') return load();
+    if (act === 'activate') {
+      bd.innerHTML = '<div class="sp-modal-empty">正在展开页面「问大家」并同步数据…</div>';
+      note.textContent = '同步页面中…';
+      await activatePageQA();
+      return load();
+    }
     if (act === 'csv') {
       const rows = buildRows();
       const csv = [head, ...rows]

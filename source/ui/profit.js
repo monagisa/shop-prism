@@ -5,6 +5,7 @@
  * （提供「去 1688 查同款价」快捷入口以及显式点击的比例试算按钮）。
  */
 import { extractRoots } from '../core/suggest.js';
+import { encodeGbkUri } from '../core/util.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -20,7 +21,7 @@ export function openProfitModal({ data, toast, onClose }) {
   const d = data || {};
   const initPrice = firstPrice(d.price);
   const queryWord = extractRoots(d.title || '').slice(0, 4).join(' ') || String(d.title || '').slice(0, 20);
-  const ali1688Url = `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(queryWord)}`;
+  const ali1688Url = `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeGbkUri(queryWord)}&n=y`;
 
   const mask = document.createElement('div');
   mask.id = 'dts_profit_mask';

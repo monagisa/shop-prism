@@ -142,6 +142,61 @@ export function safeName(s, maxLen = 80) {
 /** 延时 */
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/* ------------------------- 原生零依赖 GBK URL 编码 -------------------------
+ * 1688 等历史使用 GBK 字符集的搜索页，若直接传 UTF-8 的 encodeURIComponent 会出现中文乱码。
+ * 利用浏览器内置 TextDecoder('gbk') 惰性反查全部 23,939 个双字节 GBK 码位（首次约 10ms，之后走缓存）。
+ */
+let _gbkMap = null;
+function getGbkMap() {
+  if (_gbkMap) return _gbkMap;
+  const map = new Map();
+  try {
+    const dec = new TextDecoder('gbk');
+    const pairs = [];
+    const buf = [];
+    for (let hi = 0x81; hi <= 0xfe; hi++) {
+      for (let lo = 0x40; lo <= 0xfe; lo++) {
+        if (lo === 0x7f) continue;
+        buf.push(hi, lo, 0x0a);
+        pairs.push((hi << 8) | lo);
+      }
+    }
+    const parts = dec.decode(new Uint8Array(buf)).split('\n');
+    for (let i = 0; i < pairs.length; i++) {
+      const ch = parts[i];
+      if (ch && ch.length === 1 && ch !== '\uFFFD' && !map.has(ch)) {
+        map.set(ch, pairs[i]);
+      }
+    }
+  } catch (e) { /* 极老环境不支持 gbk 时回退 UTF-8 */ }
+  _gbkMap = map;
+  return map;
+}
+
+/** 将字符串编码为 GBK 百分号格式（适用于 1688 搜索 keywords 等 GBK 接口） */
+export function encodeGbkUri(str) {
+  const s = String(str == null ? '' : str);
+  const map = getGbkMap();
+  if (!map.size) return encodeURIComponent(s);
+  let out = '';
+  for (const ch of s) {
+    const cp = ch.codePointAt(0);
+    if (cp < 0x80) {
+      out += encodeURIComponent(ch);
+    } else {
+      const code = map.get(ch);
+      if (code != null) {
+        const hi = (code >> 8).toString(16).toUpperCase().padStart(2, '0');
+        const lo = (code & 0xff).toString(16).toUpperCase().padStart(2, '0');
+        out += `%${hi}%${lo}`;
+      } else {
+        out += '%20';
+      }
+    }
+  }
+  return out;
+}
+
 /* ------------------------- 页面主世界桥（mtop） ------------------------- */
 
 let bridgePromise = null;
