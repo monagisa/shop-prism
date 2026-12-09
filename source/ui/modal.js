@@ -1,6 +1,6 @@
 /**
- * ui/modal.js —— 下载任务弹窗（逐文件状态 + 总进度 + 失败重试）
- * 进度条：分段缓动 + 扫光 + 阶段文案 + 百分比（等宽数字），完成时整条收束成实色。
+ * ui/modal.js —— 下载任务弹窗（逐文件状态 + 环形总进度 + 失败重试）
+ * 环形进度圈：SVG 圆环按下载进度平滑填充 + 居中百分比与阶段标签 + 汇总计数，完成时切换语义实色。
  */
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,6 +9,17 @@ const fmtSize = (n) => {
   if (n < 1024) return n + ' B';
   if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
   return (n / 1024 / 1024).toFixed(2) + ' MB';
+};
+
+const RING_R = 35;
+const RING_C = +(2 * Math.PI * RING_R).toFixed(2);
+const MODE_LABEL = {
+  download: '下载中',
+  zip: '打包中',
+  save: '保存中',
+  done: '已完成',
+  warn: '部分失败',
+  fail: '下载失败',
 };
 
 /**
@@ -29,16 +40,24 @@ export function openTaskModal(cfg) {
         </span>
       </header>
       <div class="dts-dialog-bd">
-        <div class="dts-task-summary">
-          <div class="cell"><span class="k">成功</span><b class="v ok">0</b></div>
-          <div class="cell"><span class="k">失败</span><b class="v fail">0</b></div>
-          <div class="cell"><span class="k">总计</span><b class="v total">${files.length}</b></div>
-        </div>
         <div class="dts-progress">
-          <div class="dts-bar"><i><b class="shine"></b></i></div>
-          <div class="dts-meta">
-            <span class="dts-stage">准备中…</span>
-            <span class="dts-pct"><b>0</b><em>%</em></span>
+          <div class="dts-ring-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <svg class="dts-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+              <circle class="dts-ring-track" cx="42" cy="42" r="${RING_R}"/>
+              <circle class="dts-ring-fill" cx="42" cy="42" r="${RING_R}" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/>
+            </svg>
+            <div class="dts-ring-center">
+              <span class="dts-pct"><b>0</b><em>%</em></span>
+              <span class="dts-ring-sub">准备中</span>
+            </div>
+          </div>
+          <div class="dts-ring-info">
+            <div class="dts-stage">准备中…</div>
+            <div class="dts-task-summary">
+              <div class="cell"><span class="k">成功</span><b class="v ok">0</b></div>
+              <div class="cell"><span class="k">失败</span><b class="v fail is-zero">0</b></div>
+              <div class="cell"><span class="k">总计</span><b class="v total">${files.length}</b></div>
+            </div>
           </div>
         </div>
         <ul class="dts-task-list">
@@ -62,8 +81,10 @@ export function openTaskModal(cfg) {
   const $ = (s) => mask.querySelector(s);
   const listEl = $('.dts-task-list');
   const barWrap = $('.dts-progress');
-  const barEl = $('.dts-bar i');
+  const ringWrap = $('.dts-ring-wrap');
+  const ringFill = $('.dts-ring-fill');
   const pctEl = $('.dts-pct b');
+  const subEl = $('.dts-ring-sub');
   const stageEl = $('.dts-stage');
   const dialogEl = $('.dts-dialog');
   const summary = { ok: $('.v.ok'), fail: $('.v.fail'), total: $('.v.total') };
@@ -75,11 +96,16 @@ export function openTaskModal(cfg) {
   let lastRow = null;
   let pct = 0;
 
-  /* 进度：数值缓动 + 阶段类名（下载 / 打包 / 保存 / 完成 / 警告 / 失败） */
-  function setPct(v, mode) {
-    pct = Math.max(pct, Math.min(100, Math.round(v)));
-    barEl.style.width = pct + '%';
+  /* 进度：环形进度平滑缓动 + 阶段类名（下载 / 打包 / 保存 / 完成 / 警告 / 失败） */
+  function setPct(v, mode, opts = {}) {
+    const clamped = Math.max(0, Math.min(100, Math.round(v)));
+    pct = opts.reset ? clamped : Math.max(pct, clamped);
+    const offset = +(RING_C * (1 - pct / 100)).toFixed(2);
+    ringFill.style.strokeDashoffset = String(offset);
+    ringFill.style.opacity = pct > 0 ? '1' : '0';
+    ringWrap.setAttribute('aria-valuenow', String(pct));
     if (pctEl) pctEl.textContent = pct;
+    if (subEl && MODE_LABEL[mode]) subEl.textContent = MODE_LABEL[mode];
     const ended = mode === 'done' || mode === 'warn' || mode === 'fail';
     barWrap.classList.toggle('is-running', !ended);
     barWrap.classList.toggle('is-zip', mode === 'zip');
@@ -91,6 +117,7 @@ export function openTaskModal(cfg) {
   function render() {
     summary.ok.textContent = counts.ok;
     summary.fail.textContent = counts.fail;
+    summary.fail.classList.toggle('is-zero', counts.fail === 0);
     summary.total.textContent = counts.total;
     retryBtn.disabled = counts.fail === 0;
   }
@@ -145,7 +172,7 @@ export function openTaskModal(cfg) {
     }
     if (name === 'save') {
       stageEl.textContent = info.total > 1 ? `正在保存 ${info.done}/${info.total}` : '正在保存…';
-      setPct(98, 'download');
+      setPct(98, 'save');
     }
     if (name === 'done') {
       const mode = info.fail ? (info.ok ? 'warn' : 'fail') : 'done';
@@ -180,6 +207,9 @@ export function openTaskModal(cfg) {
       counts.fail = 0;
       counts.ok = counts.total - failed.length;
       dialogEl.classList.remove('is-done', 'is-warn', 'is-fail');
+      stageEl.textContent = `正在重试 ${failed.length} 个失败项…`;
+      noteEl.textContent = '';
+      setPct(counts.total ? Math.round((counts.ok / counts.total) * 78) : 0, 'download', { reset: true });
       render();
       cfg.onRetry(failed.map(({ i }) => i));
     }
