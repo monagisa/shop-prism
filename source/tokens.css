@@ -88,6 +88,10 @@
     transform var(--sp-dur) var(--sp-ease);
 }
 
+.sp-btn[hidden] {
+  display: none !important;
+}
+
 .sp-btn:active:not(:disabled) {
   transform: translateY(0.5px) scale(0.985);
 }

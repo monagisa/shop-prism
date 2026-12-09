@@ -37,9 +37,9 @@ export function extractRoots(title) {
     if (/^[\d.]+$/.test(p)) continue;
     if (p.length > 7) {
       const sub = p
-        .split(/(?=[\d])|(?=加厚|加绒|新款|春秋|冬季|夏季|男女|同款|大码|宽松|显瘦|百搭|网红|爆款|套装|纯棉|透气|防滑|迷你|便携|家用|学生|儿童|官方|旗舰)/)
+        .split(/(?<=[\u4e00-\u9fa5])(?=\d)|(?<=\d)(?=[\u4e00-\u9fa5])|(?=加厚|加绒|新款|早秋|春秋|冬季|夏季|法式|轻熟|设计感|男女|同款|大码|宽松|显瘦|百搭|网红|爆款|套装|两件套|纯棉|透气|防滑|迷你|便携|家用|学生|儿童|官方|旗舰)/)
         .map((s) => s.trim())
-        .filter((s) => s.length >= 2);
+        .filter((s) => s.length >= 2 && !/^\d+$/.test(s));
       if (sub.length > 1) {
         sub.forEach((s) => roots.push(s));
         continue;
