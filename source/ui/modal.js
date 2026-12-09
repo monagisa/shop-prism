@@ -22,10 +22,173 @@ const MODE_LABEL = {
   fail: '下载失败',
 };
 
+/* 自包含环形进度样式：避免宿主页面重置 SVG 样式或未重载扩展时旧 CSS 缓存导致错位 */
+const RING_STYLE_ID = 'dts_modal_ring_style';
+const RING_CSS = `
+#dts_dialog_mask .dts-progress {
+  display: flex !important;
+  align-items: center !important;
+  gap: 18px !important;
+  padding: 14px 16px !important;
+  margin: 0 0 14px !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  box-sizing: border-box !important;
+}
+#dts_dialog_mask .dts-ring-wrap {
+  position: relative !important;
+  width: 84px !important;
+  height: 84px !important;
+  min-width: 84px !important;
+  max-width: 84px !important;
+  flex: 0 0 84px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#dts_dialog_mask .dts-ring-svg {
+  width: 84px !important;
+  height: 84px !important;
+  display: block !important;
+  overflow: visible !important;
+  flex: none !important;
+}
+#dts_dialog_mask .dts-ring-track {
+  fill: #ffffff !important;
+  stroke: #e2e8f0 !important;
+  stroke-width: 6 !important;
+}
+#dts_dialog_mask .dts-ring-fill {
+  fill: none !important;
+  stroke: #2563eb !important;
+  stroke-width: 6 !important;
+  stroke-linecap: round !important;
+  transform: rotate(-90deg);
+  transform-origin: 42px 42px;
+  opacity: 0;
+  transition: stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1), stroke 220ms ease, opacity 180ms ease;
+  filter: drop-shadow(0 2px 5px rgba(37, 99, 235, 0.22));
+}
+#dts_dialog_mask .dts-progress.is-zip .dts-ring-fill {
+  stroke: #4f46e5 !important;
+  filter: drop-shadow(0 2px 5px rgba(79, 70, 229, 0.22));
+}
+#dts_dialog_mask .dts-progress.is-done .dts-ring-fill {
+  stroke: #10b981 !important;
+  filter: drop-shadow(0 2px 5px rgba(16, 185, 129, 0.22));
+}
+#dts_dialog_mask .dts-progress.is-warn .dts-ring-fill {
+  stroke: #f59e0b !important;
+  filter: drop-shadow(0 2px 5px rgba(245, 158, 11, 0.22));
+}
+#dts_dialog_mask .dts-progress.is-fail .dts-ring-fill {
+  stroke: #ef4444 !important;
+  filter: drop-shadow(0 2px 5px rgba(239, 68, 68, 0.22));
+}
+#dts_dialog_mask .dts-ring-center {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  pointer-events: none !important;
+}
+#dts_dialog_mask .dts-ring-center .dts-pct {
+  display: inline-flex !important;
+  align-items: baseline !important;
+  gap: 1px !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #0f172a !important;
+}
+#dts_dialog_mask .dts-ring-center .dts-pct b {
+  font: 700 18px/1 var(--sp-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important;
+  letter-spacing: -0.03em !important;
+  color: #0f172a !important;
+}
+#dts_dialog_mask .dts-ring-center .dts-pct em {
+  font: 500 10px/1 var(--sp-font, system-ui, sans-serif) !important;
+  font-style: normal !important;
+  color: #64748b !important;
+}
+#dts_dialog_mask .dts-ring-sub {
+  font-size: 10px !important;
+  line-height: 1 !important;
+  font-weight: 500 !important;
+  color: #64748b !important;
+}
+#dts_dialog_mask .dts-progress.is-running .dts-ring-sub { color: #2563eb !important; }
+#dts_dialog_mask .dts-progress.is-zip .dts-ring-sub { color: #4f46e5 !important; }
+#dts_dialog_mask .dts-progress.is-done .dts-ring-sub { color: #059669 !important; }
+#dts_dialog_mask .dts-progress.is-warn .dts-ring-sub { color: #d97706 !important; }
+#dts_dialog_mask .dts-progress.is-fail .dts-ring-sub { color: #dc2626 !important; }
+#dts_dialog_mask .dts-ring-info {
+  flex: 1 !important;
+  min-width: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+#dts_dialog_mask .dts-ring-info .dts-stage {
+  flex: none !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  color: #0f172a !important;
+}
+#dts_dialog_mask .dts-progress.is-done .dts-stage { color: #059669 !important; }
+#dts_dialog_mask .dts-progress.is-warn .dts-stage { color: #d97706 !important; }
+#dts_dialog_mask .dts-progress.is-fail .dts-stage { color: #dc2626 !important; }
+#dts_dialog_mask .dts-dialog .dts-ring-info .dts-task-summary {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: none !important;
+}
+#dts_dialog_mask .dts-dialog .dts-ring-info .dts-task-summary .cell {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  padding: 7px 10px !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+}
+#dts_dialog_mask .dts-dialog .dts-ring-info .dts-task-summary .k {
+  font-size: 11px !important;
+  line-height: 1 !important;
+  color: #64748b !important;
+}
+#dts_dialog_mask .dts-dialog .dts-ring-info .dts-task-summary .v {
+  font: 600 15px/1 var(--sp-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #0f172a !important;
+}
+#dts_dialog_mask .dts-dialog .dts-ring-info .dts-task-summary .v.ok { color: #059669 !important; }
+#dts_dialog_mask .dts-dialog .dts-ring-info .dts-task-summary .v.fail { color: #dc2626 !important; }
+#dts_dialog_mask .dts-dialog .dts-ring-info .dts-task-summary .v.fail.is-zero { color: #94a3b8 !important; }
+`;
+
+function ensureRingStyle() {
+  if (document.getElementById(RING_STYLE_ID)) return;
+  const st = document.createElement('style');
+  st.id = RING_STYLE_ID;
+  st.textContent = RING_CSS;
+  (document.head || document.documentElement).appendChild(st);
+}
+
 /**
  * @param {{title?:string, files:Array<{name:string,url:string}>, onRetry?:Function, onClose?:Function}} cfg
  */
 export function openTaskModal(cfg) {
+  ensureRingStyle();
   document.getElementById('dts_dialog_mask')?.remove();
 
   const files = cfg.files || [];
@@ -42,9 +205,9 @@ export function openTaskModal(cfg) {
       <div class="dts-dialog-bd">
         <div class="dts-progress">
           <div class="dts-ring-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <svg class="dts-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
-              <circle class="dts-ring-track" cx="42" cy="42" r="${RING_R}"/>
-              <circle class="dts-ring-fill" cx="42" cy="42" r="${RING_R}" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/>
+            <svg class="dts-ring-svg" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
+              <circle class="dts-ring-track" cx="42" cy="42" r="${RING_R}" fill="#ffffff" stroke="#e2e8f0" stroke-width="6"/>
+              <circle class="dts-ring-fill" cx="42" cy="42" r="${RING_R}" fill="none" stroke="#2563eb" stroke-width="6" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/>
             </svg>
             <div class="dts-ring-center">
               <span class="dts-pct"><b>0</b><em>%</em></span>
