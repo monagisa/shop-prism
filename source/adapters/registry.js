@@ -162,6 +162,12 @@ export const MODULES = [
     hosts: ["yingxiao.pinduoduo.com"]
   },
   {
+    name: "list_pdd_pifa",
+    mode: "list",
+    adapter: "list",
+    hosts: ["//pifa.pinduoduo.com/search", "//pifa.pinduoduo.com/category", "//pifa.pinduoduo.com/shop"]
+  },
+  {
     name: "pdd_pfdetail",
     mode: "detail",
     adapter: "pdd",

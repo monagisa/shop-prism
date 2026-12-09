@@ -39,6 +39,12 @@ const PLATFORMS = [
     name: 'Amazon',
     idRe: /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i,
     picHost: /media-amazon|ssl-images-amazon/i
+  },
+  {
+    key: 'pdd',
+    name: '拼多多批发',
+    idRe: /(?:pifa\.pinduoduo\.com|mobile\.yangkeduo\.com|mobile\.pinduoduo\.com)\/[^\s"']*?[?&](?:gid|goods_id|goodsId|id)=(\d+)/i,
+    picHost: /pddpic|yangkeduo|pinduoduo/i
   }
 ];
 
@@ -51,6 +57,7 @@ export function listPlatform(host = location.hostname) {
   if (/jd\.com$/i.test(host)) return PLATFORMS[1];
   if (/(taobao|tmall)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host)) return PLATFORMS[2];
   if (/amazon\.(com|co\.uk|de|fr|es|it|co\.jp|ca|com\.au|com\.mx|sg|in)$/i.test(host)) return PLATFORMS[3];
+  if (/(pinduoduo|yangkeduo)\.com$/i.test(host)) return PLATFORMS[4];
   return null;
 }
 
@@ -178,9 +185,9 @@ function pickSold(text) {
  * 再从剩下的里挑最短的那个。
  */
 function pickShop(card, text) {
-  const BAD = /进店|关注|收藏|客服|联系|逛逛|店铺首页/;
+  const BAD = /进店|关注|收藏|客服|联系|逛逛|店铺首页|店透视|商品排名|商品ID|全店.*起批|退货包运费|正品险|全场包邮|抖店铺货|TK铺货/;
 
-  const cands = [...card.querySelectorAll('[class*="company" i], [class*="seller" i], [class*="shop" i]')]
+  const cands = [...card.querySelectorAll('[class*="company" i], [class*="seller" i], [class*="shop" i], [class*="mall" i], [class*="store" i]')]
     .map((e) => ({ e, t: txt(e) }))
     .filter((x) => {
       if (!x.t || x.t.length < 2 || x.t.length > 40) return false;
@@ -313,6 +320,15 @@ export function scanList(platform = listPlatform()) {
       const id = String(card.getAttribute('data-sku') || '').trim();
       if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
       consider(id, `https://item.jd.com/${id}.html`, card);
+    });
+  }
+
+  /* 拼多多批发兜底：若搜索卡片用 data-goods-id / data-gid 渲染而非 <a>，按属性反查 */
+  if (!best.size && platform.key === 'pdd') {
+    document.querySelectorAll('[data-goods-id], [data-gid]').forEach((card) => {
+      const id = String(card.getAttribute('data-goods-id') || card.getAttribute('data-gid') || '').trim();
+      if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
+      consider(id, `https://pifa.pinduoduo.com/goods/detail/?gid=${id}`, card);
     });
   }
 

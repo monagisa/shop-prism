@@ -202,7 +202,7 @@
     ali1688: () => /\/offer\/\d+\.html$/.test(location.pathname),
     douyin: () => /^haohuo\./.test(host)
       || /\/goods\/|\/product\/|\/shop\/|[?&](goods_id|product_id)=\d+/.test(location.href),
-    pdd: () => /[?&](goods_id|goodsId)=\d+/.test(location.href)
+    pdd: () => /[?&](goods_id|goodsId|gid)=\d+/.test(location.href)
       || /\/goods(\/|\.html)|\/goods_detail/.test(location.href),
     xhs: () => /goods/.test(location.href),
     amazon: () => /\/(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(location.pathname),
@@ -366,9 +366,16 @@
       return;
     }
 
-    /* detail 模式：不是详情页就退化成数据页（列表页也有用——能抓商品表格） */
+    /* detail 模式：不是详情页时，支持列表扫描的电商站切到列表聚合面板，其余退化成数据页 */
     await waitDOM();
     if (!testKey && DETAIL_GATE[mod.adapter] && !DETAIL_GATE[mod.adapter]()) {
+      const listAdapters = new Set(['pdd', 'ali1688', 'jd', 'taobao', 'amazon']);
+      if (listAdapters.has(mod.adapter)) {
+        CURRENT.mod = { name: mod.name, mode: 'list', adapter: 'list' };
+        bindBridge();
+        await mountList(CURRENT.mod);
+        return;
+      }
       CURRENT.mod = { name: mod.name, mode: 'data', adapter: null };
       bindBridge();
       await mountData(CURRENT.mod);
