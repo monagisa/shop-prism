@@ -1,6 +1,6 @@
 /**
- * ui/modal.js —— 下载任务弹窗（逐文件状态 + 环形总进度 + 失败重试）
- * 环形进度圈：SVG 圆环按下载进度平滑填充 + 居中百分比与阶段标签 + 汇总计数，完成时切换语义实色。
+ * ui/modal.js —— 下载任务弹窗（逐文件状态 + 水位波浪球总进度 + 失败重试）
+ * 水位进度球：圆形容器内双层水波纹随进度平滑上升，居中显示百分比与阶段标签，完成时切换语义实色。
  */
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,8 +11,6 @@ const fmtSize = (n) => {
   return (n / 1024 / 1024).toFixed(2) + ' MB';
 };
 
-const RING_R = 35;
-const RING_C = +(2 * Math.PI * RING_R).toFixed(2);
 const MODE_LABEL = {
   download: '下载中',
   zip: '打包中',
@@ -22,9 +20,17 @@ const MODE_LABEL = {
   fail: '下载失败',
 };
 
-/* 自包含环形进度样式：避免宿主页面重置 SVG 样式或未重载扩展时旧 CSS 缓存导致错位 */
-const RING_STYLE_ID = 'dts_modal_ring_style';
+/* 自包含水位球样式：避免宿主页面重置 SVG 或未重载扩展时旧 CSS 缓存导致异常 */
+const RING_STYLE_ID = 'dts_modal_wave_style';
 const RING_CSS = `
+@keyframes dts-wave-flow {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@keyframes dts-wave-flow-rev {
+  from { transform: translate3d(-50%, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
 #dts_dialog_mask .dts-progress {
   display: flex !important;
   align-items: center !important;
@@ -36,64 +42,108 @@ const RING_CSS = `
   border: 1px solid rgba(15, 23, 42, 0.06) !important;
   box-sizing: border-box !important;
 }
-#dts_dialog_mask .dts-ring-wrap {
+#dts_dialog_mask .dts-wave-ball {
+  --wave-ring: #2563eb;
+  --wave-front: #3b82f6;
+  --wave-back: rgba(59, 130, 246, 0.28);
+  --wave-glow: rgba(37, 99, 235, 0.14);
   position: relative !important;
-  width: 84px !important;
-  height: 84px !important;
-  min-width: 84px !important;
-  max-width: 84px !important;
-  flex: 0 0 84px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
+  width: 86px !important;
+  height: 86px !important;
+  min-width: 86px !important;
+  max-width: 86px !important;
+  flex: 0 0 86px !important;
+  border-radius: 50% !important;
+  padding: 3.5px !important;
+  background: #ffffff !important;
+  border: 2.5px solid var(--wave-ring) !important;
+  box-shadow: 0 4px 12px var(--wave-glow) !important;
+  box-sizing: border-box !important;
+  transition: border-color 240ms ease, box-shadow 240ms ease !important;
 }
-#dts_dialog_mask .dts-ring-svg {
-  width: 84px !important;
-  height: 84px !important;
+#dts_dialog_mask .dts-progress.is-zip .dts-wave-ball {
+  --wave-ring: #4f46e5;
+  --wave-front: #6366f1;
+  --wave-back: rgba(99, 102, 241, 0.28);
+  --wave-glow: rgba(79, 70, 229, 0.15);
+}
+#dts_dialog_mask .dts-progress.is-done .dts-wave-ball {
+  --wave-ring: #10b981;
+  --wave-front: #10b981;
+  --wave-back: rgba(16, 185, 129, 0.30);
+  --wave-glow: rgba(16, 185, 129, 0.16);
+}
+#dts_dialog_mask .dts-progress.is-warn .dts-wave-ball {
+  --wave-ring: #f59e0b;
+  --wave-front: #f59e0b;
+  --wave-back: rgba(245, 158, 11, 0.28);
+  --wave-glow: rgba(245, 158, 11, 0.16);
+}
+#dts_dialog_mask .dts-progress.is-fail .dts-wave-ball {
+  --wave-ring: #ef4444;
+  --wave-front: #ef4444;
+  --wave-back: rgba(239, 68, 68, 0.28);
+  --wave-glow: rgba(239, 68, 68, 0.16);
+}
+#dts_dialog_mask .dts-wave-clip {
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%) !important;
+  transform: translateZ(0) !important;
+  isolation: isolate !important;
+}
+#dts_dialog_mask .dts-wave-level {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  height: 100% !important;
+  transform: translateY(115%);
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  will-change: transform !important;
+}
+#dts_dialog_mask .dts-wave-svg {
+  position: absolute !important;
+  left: 0 !important;
+  top: -10px !important;
+  width: 200% !important;
+  max-width: none !important;
+  height: 145% !important;
   display: block !important;
-  overflow: visible !important;
-  flex: none !important;
+  pointer-events: none !important;
 }
-#dts_dialog_mask .dts-ring-track {
-  fill: #ffffff !important;
-  stroke: #e2e8f0 !important;
-  stroke-width: 6 !important;
+#dts_dialog_mask .dts-wave-svg.back {
+  top: -12px !important;
+  animation: dts-wave-flow-rev 3.6s linear infinite !important;
 }
-#dts_dialog_mask .dts-ring-fill {
-  fill: none !important;
-  stroke: #2563eb !important;
-  stroke-width: 6 !important;
-  stroke-linecap: round !important;
-  transform: rotate(-90deg);
-  transform-origin: 42px 42px;
-  opacity: 0;
-  transition: stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1), stroke 220ms ease, opacity 180ms ease;
-  filter: drop-shadow(0 2px 5px rgba(37, 99, 235, 0.22));
+#dts_dialog_mask .dts-wave-svg.front {
+  animation: dts-wave-flow 2.3s linear infinite !important;
 }
-#dts_dialog_mask .dts-progress.is-zip .dts-ring-fill {
-  stroke: #4f46e5 !important;
-  filter: drop-shadow(0 2px 5px rgba(79, 70, 229, 0.22));
+#dts_dialog_mask .dts-wave-svg.back path {
+  fill: var(--wave-back) !important;
+  transition: fill 240ms ease !important;
 }
-#dts_dialog_mask .dts-progress.is-done .dts-ring-fill {
-  stroke: #10b981 !important;
-  filter: drop-shadow(0 2px 5px rgba(16, 185, 129, 0.22));
+#dts_dialog_mask .dts-wave-svg.front path {
+  fill: var(--wave-front) !important;
+  transition: fill 240ms ease !important;
 }
-#dts_dialog_mask .dts-progress.is-warn .dts-ring-fill {
-  stroke: #f59e0b !important;
-  filter: drop-shadow(0 2px 5px rgba(245, 158, 11, 0.22));
-}
-#dts_dialog_mask .dts-progress.is-fail .dts-ring-fill {
-  stroke: #ef4444 !important;
-  filter: drop-shadow(0 2px 5px rgba(239, 68, 68, 0.22));
+#dts_dialog_mask .dts-progress.is-done .dts-wave-svg,
+#dts_dialog_mask .dts-progress.is-warn .dts-wave-svg,
+#dts_dialog_mask .dts-progress.is-fail .dts-wave-svg {
+  animation-play-state: paused !important;
 }
 #dts_dialog_mask .dts-ring-center {
   position: absolute !important;
   inset: 0 !important;
+  z-index: 2 !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 3px !important;
+  gap: 2px !important;
   pointer-events: none !important;
 }
 #dts_dialog_mask .dts-ring-center .dts-pct {
@@ -103,28 +153,44 @@ const RING_CSS = `
   line-height: 1 !important;
   font-variant-numeric: tabular-nums !important;
   color: #0f172a !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 8px rgba(255, 255, 255, 0.9) !important;
+  transition: color 220ms ease, text-shadow 220ms ease !important;
 }
 #dts_dialog_mask .dts-ring-center .dts-pct b {
   font: 700 18px/1 var(--sp-mono, ui-monospace, SFMono-Regular, Menlo, monospace) !important;
   letter-spacing: -0.03em !important;
-  color: #0f172a !important;
+  color: inherit !important;
 }
 #dts_dialog_mask .dts-ring-center .dts-pct em {
   font: 500 10px/1 var(--sp-font, system-ui, sans-serif) !important;
   font-style: normal !important;
-  color: #64748b !important;
+  color: #475569 !important;
+  transition: color 220ms ease !important;
 }
 #dts_dialog_mask .dts-ring-sub {
   font-size: 10px !important;
   line-height: 1 !important;
-  font-weight: 500 !important;
-  color: #64748b !important;
+  font-weight: 600 !important;
+  color: #2563eb !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 6px rgba(255, 255, 255, 0.9) !important;
+  transition: color 220ms ease, text-shadow 220ms ease !important;
 }
-#dts_dialog_mask .dts-progress.is-running .dts-ring-sub { color: #2563eb !important; }
 #dts_dialog_mask .dts-progress.is-zip .dts-ring-sub { color: #4f46e5 !important; }
 #dts_dialog_mask .dts-progress.is-done .dts-ring-sub { color: #059669 !important; }
 #dts_dialog_mask .dts-progress.is-warn .dts-ring-sub { color: #d97706 !important; }
 #dts_dialog_mask .dts-progress.is-fail .dts-ring-sub { color: #dc2626 !important; }
+#dts_dialog_mask .dts-wave-ball.is-submerged .dts-pct {
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.24) !important;
+}
+#dts_dialog_mask .dts-wave-ball.is-submerged .dts-pct em {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+#dts_dialog_mask .dts-wave-ball.is-sub-under .dts-ring-sub,
+#dts_dialog_mask .dts-wave-ball.is-submerged .dts-ring-sub {
+  color: rgba(255, 255, 255, 0.96) !important;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.24) !important;
+}
 #dts_dialog_mask .dts-ring-info {
   flex: 1 !important;
   min-width: 0 !important;
@@ -177,6 +243,7 @@ const RING_CSS = `
 `;
 
 function ensureRingStyle() {
+  document.getElementById('dts_modal_ring_style')?.remove();
   if (document.getElementById(RING_STYLE_ID)) return;
   const st = document.createElement('style');
   st.id = RING_STYLE_ID;
@@ -204,14 +271,20 @@ export function openTaskModal(cfg) {
       </header>
       <div class="dts-dialog-bd">
         <div class="dts-progress">
-          <div class="dts-ring-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <svg class="dts-ring-svg" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
-              <circle class="dts-ring-track" cx="42" cy="42" r="${RING_R}" fill="#ffffff" stroke="#e2e8f0" stroke-width="6"/>
-              <circle class="dts-ring-fill" cx="42" cy="42" r="${RING_R}" fill="none" stroke="#2563eb" stroke-width="6" stroke-linecap="round" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/>
-            </svg>
-            <div class="dts-ring-center">
-              <span class="dts-pct"><b>0</b><em>%</em></span>
-              <span class="dts-ring-sub">准备中</span>
+          <div class="dts-wave-ball" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="dts-wave-clip">
+              <div class="dts-wave-level">
+                <svg class="dts-wave-svg back" width="160" height="96" viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0 12 Q25 22 50 12 T100 12 Q125 22 150 12 T200 12 L200 120 L0 120 Z" fill="rgba(59, 130, 246, 0.28)"/>
+                </svg>
+                <svg class="dts-wave-svg front" width="160" height="96" viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0 12 Q25 1 50 12 T100 12 Q125 1 150 12 T200 12 L200 120 L0 120 Z" fill="#3b82f6"/>
+                </svg>
+              </div>
+              <div class="dts-ring-center">
+                <span class="dts-pct"><b>0</b><em>%</em></span>
+                <span class="dts-ring-sub">准备中</span>
+              </div>
             </div>
           </div>
           <div class="dts-ring-info">
@@ -244,8 +317,8 @@ export function openTaskModal(cfg) {
   const $ = (s) => mask.querySelector(s);
   const listEl = $('.dts-task-list');
   const barWrap = $('.dts-progress');
-  const ringWrap = $('.dts-ring-wrap');
-  const ringFill = $('.dts-ring-fill');
+  const waveBall = $('.dts-wave-ball');
+  const waveLevel = $('.dts-wave-level');
   const pctEl = $('.dts-pct b');
   const subEl = $('.dts-ring-sub');
   const stageEl = $('.dts-stage');
@@ -259,14 +332,15 @@ export function openTaskModal(cfg) {
   let lastRow = null;
   let pct = 0;
 
-  /* 进度：环形进度平滑缓动 + 阶段类名（下载 / 打包 / 保存 / 完成 / 警告 / 失败） */
+  /* 进度：水位平滑上升（0% 空瓶 -> 100% 蓄满）+ 阶段语义色 */
   function setPct(v, mode, opts = {}) {
     const clamped = Math.max(0, Math.min(100, Math.round(v)));
     pct = opts.reset ? clamped : Math.max(pct, clamped);
-    const offset = +(RING_C * (1 - pct / 100)).toFixed(2);
-    ringFill.style.strokeDashoffset = String(offset);
-    ringFill.style.opacity = pct > 0 ? '1' : '0';
-    ringWrap.setAttribute('aria-valuenow', String(pct));
+    const y = pct <= 0 ? 115 : pct >= 100 ? -12 : +(100 - pct).toFixed(1);
+    waveLevel.style.transform = `translateY(${y}%)`;
+    waveBall.setAttribute('aria-valuenow', String(pct));
+    waveBall.classList.toggle('is-sub-under', pct >= 38);
+    waveBall.classList.toggle('is-submerged', pct >= 60);
     if (pctEl) pctEl.textContent = pct;
     if (subEl && MODE_LABEL[mode]) subEl.textContent = MODE_LABEL[mode];
     const ended = mode === 'done' || mode === 'warn' || mode === 'fail';
