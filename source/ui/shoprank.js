@@ -1,49 +1,94 @@
 /**
- * ui/shoprank.js —— 店铺榜单
+ * ui/shoprank.js —— 店铺榜单（接口优先 + HTML 兜底 + XLSX/CSV 导出）
  *
- * 销量榜 / 收藏榜 / 新品榜三个视图，数据来源是店铺页商品列表
- * （`https://shop<id>.taobao.com/search.htm`，走 background 带 referer 抓，
- *  绕开页面侧 CORS）。店铺页需要登录、或返回 SPA 空壳时，会显示空态与
- *  「打开店铺页」按钮，不会拿假数据凑数。
- *
- * 口径说明：原版那三列是近 30 天的「收藏 / 付款 / 感兴趣」，
- * 属于服务端聚合数据；这里给的是页面能看到的累计值，表头会标「累计」。
+ * 销量榜 / 收藏榜 / 新品榜三个视图：
+ *   · 淘宝/天猫：优先调用 mtop.taobao.shop.simple.item.fetch（结构化 JSON，不惧 SPA 空壳），
+ *     失败后自动降级为 background 抓取店铺 search.htm 解析
+ *   · 京东/1688：抓取店铺首页 HTML 解析商品卡片
+ *   · 支持一键导出当前榜单为 XLSX 或 CSV
  */
-import { callBackground, callMtop } from '../core/util.js';
+import { callBackground, callMtop, safeName } from '../core/util.js';
+import { downloadText } from '../core/downloader.js';
+import { downloadXlsx } from '../core/xlsx.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const TABS = [
-  { k: 'sold', label: '销量榜' },
-  { k: 'fav', label: '收藏榜' },
-  { k: 'new', label: '新品榜' }
+  { k: 'sold', label: '销量榜', sort: 'sale-desc' },
+  { k: 'fav', label: '收藏榜', sort: 'collect' },
+  { k: 'new', label: '新品榜', sort: 'new' }
 ];
 
-function parseShopHtml(html, base) {
+function normalizeUrl(u) {
+  const s = String(u || '').trim();
+  if (!s) return '';
+  return s.startsWith('//') ? 'https:' + s : s;
+}
+
+/** 淘宝/天猫接口直取店铺商品（mtop.taobao.shop.simple.item.fetch） */
+async function fetchTaobaoShopApi(sellerId, sort) {
+  if (!sellerId) return [];
+  const r = await callMtop('mtop.taobao.shop.simple.item.fetch', '1.0', {
+    sellerId: String(sellerId),
+    pageSize: 30,
+    currentPage: 1,
+    sort: sort || 'sale-desc'
+  }, 10000);
+  const d = r && r.ok && r.data && r.data.data;
+  const list = (d && (d.itemsArray || d.items || d.list)) || [];
+  if (!Array.isArray(list) || !list.length) return [];
+
+  return list.map((it) => {
+    const id = String(it.auctionId || it.itemId || it.nid || it.id || '');
+    return {
+      id,
+      title: String(it.title || it.rawTitle || '').trim(),
+      price: String(it.salePrice || it.price || it.reservePrice || '').replace(/[¥￥]/g, '').trim(),
+      pic: normalizeUrl(it.picUrl || it.pic || it.imgUrl || ''),
+      url: id ? `https://item.taobao.com/item.htm?id=${id}` : normalizeUrl(it.itemUrl || ''),
+      fav: it.favcount != null ? String(it.favcount) : null,
+      sold: it.totalSoldQuantity != null
+        ? String(it.totalSoldQuantity)
+        : (it.sold != null ? String(it.sold) : null)
+    };
+  }).filter((x) => x.id);
+}
+
+/** 通用 HTML 兜底解析（兼容淘宝 / 京东 / 1688 店铺页） */
+function parseShopHtml(html, base, platformKey) {
   const out = [];
   const seen = new Set();
-  const re = /item\.htm\?[^"'#]*?id=(\d+)/g;
+  const re = platformKey === 'jd'
+    ? /item\.jd\.com\/(\d{6,})\.html/g
+    : platformKey === 'ali1688'
+      ? /detail\.1688\.com\/offer\/(\d{6,})\.html/g
+      : /item\.htm\?[^"'#]*?id=(\d+)/g;
+
   let m;
   while ((m = re.exec(html))) {
     const id = m[1];
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, title: '', price: '', pic: '', url: `${base}/item.htm?id=${id}` });
+    const url = platformKey === 'jd'
+      ? `https://item.jd.com/${id}.html`
+      : platformKey === 'ali1688'
+        ? `https://detail.1688.com/offer/${id}.html`
+        : `${base}/item.htm?id=${id}`;
+    out.push({ id, title: '', price: '', pic: '', url, fav: null, sold: null });
   }
   return out;
 }
 
-/* 从一段 HTML 里按 item id 就近抠标题/价格/图（店铺页结构经常变，尽量宽松） */
-function enrich(html, list) {
+function enrichFromHtml(html, list) {
   for (const it of list) {
     const at = html.indexOf(it.id);
     if (at < 0) continue;
     const seg = html.slice(Math.max(0, at - 1200), at + 1200);
-    const pic = seg.match(/(?:src|data-src)="(\/\/[^"]+\.(?:jpg|png|webp)[^"]*)"/i);
-    if (pic) it.pic = pic[1].startsWith('//') ? `https:${pic[1]}` : pic[1];
+    const pic = seg.match(/(?:src|data-src|data-lazy-img)="((?:https?:)?\/\/[^"]+\.(?:jpg|png|webp)[^"]*)"/i);
+    if (pic) it.pic = normalizeUrl(pic[1]);
     const price = seg.match(/(?:￥|¥|price["':\s]{1,4})(\d+(?:\.\d+)?)/i);
     if (price) it.price = price[1];
-    const title = seg.match(/title="([^"]{6,80})"/);
+    const title = seg.match(/(?:title|alt)="([^"]{6,80})"/);
     if (title) it.title = title[1];
   }
   return list;
@@ -53,8 +98,10 @@ export async function openShopRank({ shop, adapter, toast, onClose }) {
   const old = document.getElementById('dts_shoprank_mask');
   if (old) old.remove();
 
-  const host = adapter && adapter.hosts ? '' : '';
+  const platformKey = (adapter && (adapter.key || adapter.platformKey)) || 'taobao';
   const shopUrl = (shop && shop.shopUrl) || '';
+  const shopId = (shop && shop.shopId) || '';
+
   const mask = document.createElement('div');
   mask.id = 'dts_shoprank_mask';
   mask.innerHTML = `
@@ -62,7 +109,7 @@ export async function openShopRank({ shop, adapter, toast, onClose }) {
       <header class="dts-sr-hd">
         <div class="dts-sr-title">
           <b>${esc((shop && shop.shopName) || '店铺榜单')}</b>
-          <span class="dts-sr-sub">数据来自店铺商品列表 · 累计口径</span>
+          <span class="dts-sr-sub" id="dts-sr-sub">接口优先 · 累计口径</span>
         </div>
         <button class="dts-sr-refresh" title="重新抓取">刷新</button>
         <button class="dts-sr-close" title="关闭">✕</button>
@@ -72,14 +119,20 @@ export async function openShopRank({ shop, adapter, toast, onClose }) {
       </nav>
       <div class="dts-sr-body"><div class="dts-sr-loading">正在读取店铺商品…</div></div>
       <footer class="dts-sr-ft">
-        ${shopUrl ? `<a class="sp-btn sp-btn--secondary" href="${esc(shopUrl)}" target="_blank" rel="noreferrer">打开店铺页</a>` : ''}
-        <button class="sp-btn sp-btn--primary" data-act="close">关闭</button>
+        <button class="sp-btn sp-btn--secondary sp-btn--sm" data-act="export-csv" disabled>导出 CSV</button>
+        <button class="sp-btn sp-btn--secondary sp-btn--sm" data-act="export-xlsx" disabled>导出 XLSX</button>
+        <span style="flex:1"></span>
+        ${shopUrl ? `<a class="sp-btn sp-btn--secondary sp-btn--sm" href="${esc(shopUrl)}" target="_blank" rel="noreferrer">打开店铺页</a>` : ''}
+        <button class="sp-btn sp-btn--primary sp-btn--sm" data-act="close">关闭</button>
       </footer>
     </div>`;
 
   document.documentElement.appendChild(mask);
   const body = mask.querySelector('.dts-sr-body');
-  const state = { tab: 'sold', items: [], loading: false };
+  const subEl = mask.querySelector('#dts-sr-sub');
+  const btnCsv = mask.querySelector('[data-act="export-csv"]');
+  const btnXlsx = mask.querySelector('[data-act="export-xlsx"]');
+  const state = { tab: 'sold', items: [], loading: false, source: '' };
 
   const close = () => {
     mask.remove();
@@ -89,39 +142,66 @@ export async function openShopRank({ shop, adapter, toast, onClose }) {
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey, true);
 
+  function syncExportBtns() {
+    const empty = !state.items.length;
+    if (btnCsv) btnCsv.disabled = empty;
+    if (btnXlsx) btnXlsx.disabled = empty;
+  }
+
   async function load() {
     if (state.loading) return;
     state.loading = true;
     body.innerHTML = '<div class="dts-sr-loading">正在读取店铺商品…</div>';
-    const base = (shopUrl || '').replace(/\/+$/, '');
-    if (!base) {
-      body.innerHTML = '<div class="dts-sr-empty">没拿到店铺地址，无法列出店铺商品。</div>';
-      state.loading = false;
-      return;
-    }
+    syncExportBtns();
+
     try {
-      const r = await callBackground('FetchRequest', {
-        url: `${base}/search.htm`,
-        options: { method: 'GET' },
-        responseType: 'text',
-        referer: `${location.protocol}//${location.host}/`,
-        timeout: 20000
-      }, 26000);
-      const html = (r && r.data) || '';
-      if (!html || r.success === false) throw new Error((r && r.error) || '店铺页抓取失败');
-      let list = parseShopHtml(html, base);
-      list = enrich(html, list).slice(0, 40);
+      let list = [];
+      /* 1. 淘宝/天猫优先走 mtop 店铺商品接口 */
+      if (platformKey === 'taobao' && shopId) {
+        const curTab = TABS.find((t) => t.k === state.tab) || TABS[0];
+        try {
+          list = await fetchTaobaoShopApi(shopId, curTab.sort);
+          if (list.length) state.source = 'mtop 店铺接口';
+        } catch (e) { /* 降级到 HTML */ }
+      }
+
+      /* 2. 降级：抓取店铺页 HTML */
+      if (!list.length) {
+        const base = (shopUrl || '').replace(/\/+$/, '');
+        if (!base) {
+          body.innerHTML = '<div class="dts-sr-empty">未拿到店铺地址或店铺 ID，无法读取店铺榜单。</div>';
+          state.loading = false;
+          return;
+        }
+        const targetUrl = platformKey === 'taobao' ? `${base}/search.htm` : base;
+        const r = await callBackground('FetchRequest', {
+          url: targetUrl,
+          options: { method: 'GET' },
+          responseType: 'text',
+          referer: `${location.protocol}//${location.host}/`,
+          timeout: 20000
+        }, 26000);
+        const html = (r && r.data) || '';
+        if (!html || r.success === false) throw new Error((r && r.error) || '店铺页抓取失败');
+        list = enrichFromHtml(html, parseShopHtml(html, base, platformKey)).slice(0, 40);
+        state.source = '店铺页解析';
+      }
+
       if (!list.length) {
         body.innerHTML = `<div class="dts-sr-empty">
-          店铺页没有返回商品列表（需要登录店铺页，或用了 SPA 空壳）。<br />
-          <span>可点下面「打开店铺页」人工查看。</span>
+          店铺页未返回可解析的商品列表（可能需要先在店铺页登录，或页面为动态渲染）。<br />
+          <span>可点击下方「打开店铺页」，进入列表页后自动使用「商品列表面板」抓取。</span>
         </div>`;
         state.loading = false;
+        syncExportBtns();
         return;
       }
-      state.items = list.map((x) => Object.assign(x, { fav: null, sold: null }));
+
+      state.items = list;
+      if (subEl) subEl.textContent = `${state.source} · 共 ${list.length} 个商品`;
       renderBody();
-      enrichLoop();
+      syncExportBtns();
+      if (platformKey === 'taobao' && state.source !== 'mtop 店铺接口') enrichLoop();
     } catch (e) {
       body.innerHTML = `<div class="dts-sr-empty">读取店铺商品失败：${esc(e.message || e)}</div>`;
       if (typeof toast === 'function') toast('店铺榜单读取失败：' + (e.message || e), 'error');
@@ -130,11 +210,11 @@ export async function openShopRank({ shop, adapter, toast, onClose }) {
     }
   }
 
-  /* 逐个商品补 收藏 / 已售（mtop 详情接口，仅天猫商品有 favcount） */
   async function enrichLoop() {
     const arr = state.items.slice(0, 10);
     for (let i = 0; i < arr.length; i++) {
       const it = arr[i];
+      if (it.fav != null && it.sold != null) continue;
       try {
         const r = await callMtop('mtop.taobao.detail.getdetail', '6.0', { itemNumId: it.id }, 8000);
         const item = r && r.data && r.data.data && r.data.data.item;
@@ -142,9 +222,8 @@ export async function openShopRank({ shop, adapter, toast, onClose }) {
           if (item.favcount != null) it.fav = String(item.favcount);
           if (item.sold != null) it.sold = String(item.sold);
         }
-      } catch (e) {
-        /* 单个失败不影响整表 */
-      }
+      } catch (e) { /* 单个失败忽略 */ }
+      if (!document.getElementById('dts_shoprank_mask')) return;
       renderBody();
       await new Promise((res) => setTimeout(res, 120));
     }
@@ -192,18 +271,38 @@ export async function openShopRank({ shop, adapter, toast, onClose }) {
             </tr>`).join('')}
         </tbody>
       </table>
-      <div class="dts-sr-tip">共 ${arr.length} 个商品。收藏 / 付款为累计口径，需逐个商品详情接口才能拿到，当前列表不请求。</div>`;
+      <div class="dts-sr-tip">共 ${arr.length} 个商品 · 数据来源：${esc(state.source || '店铺列表')}</div>`;
   }
 
-  mask.addEventListener('click', (e) => {
+  mask.addEventListener('click', async (e) => {
     if (e.target === mask || e.target.closest('.dts-sr-close') || e.target.closest('[data-act="close"]')) return close();
     if (e.target.closest('.dts-sr-refresh')) return load();
+
     const tab = e.target.closest('.dts-sr-tab');
     if (tab) {
       mask.querySelectorAll('.dts-sr-tab').forEach((b) => b.classList.toggle('on', b === tab));
       state.tab = tab.dataset.tab;
+      if (platformKey === 'taobao' && shopId) return load();
       if (state.items.length) renderBody();
       return;
+    }
+
+    if (e.target.closest('[data-act="export-csv"]')) {
+      const arr = sortItems();
+      const head = ['排名', '商品ID', '标题', '价格', '收藏', '付款', '主图', '链接'];
+      const rows = arr.map((it, i) => [i + 1, it.id, it.title, it.price, it.fav || '', it.sold || '', it.pic, it.url]);
+      const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      await downloadText(csv, `${safeName((shop && shop.shopName) || '店铺榜单', 30)}_${state.tab}.csv`, 'text/csv;charset=utf-8');
+      if (toast) toast(`已导出 ${arr.length} 条榜单（CSV）`, 'success');
+      return;
+    }
+
+    if (e.target.closest('[data-act="export-xlsx"]')) {
+      const arr = sortItems();
+      const head = ['排名', '商品ID', '标题', '价格', '收藏', '付款', '主图', '链接'];
+      const rows = arr.map((it, i) => [i + 1, it.id, it.title, it.price, it.fav || '', it.sold || '', it.pic, it.url]);
+      await downloadXlsx(head, rows, `${safeName((shop && shop.shopName) || '店铺榜单', 30)}_${state.tab}.xlsx`);
+      if (toast) toast(`已导出 ${arr.length} 条榜单（XLSX）`, 'success');
     }
   });
 

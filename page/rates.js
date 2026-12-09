@@ -17,6 +17,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 import { renderWordCloud } from './wordcloud.js';
+import { downloadMultiSheetXlsx } from '../source/core/xlsx.js';
 
 let wcCloud = null;
 
@@ -1108,6 +1109,11 @@ function bindEvents() {
   document.addEventListener('click', async (e) => {
     const bulkHit = e.target.closest('[data-bulk]');
     if (bulkHit) {
+      if (bulkHit.dataset.bulk === 'xlsx') {
+        closeBulkMenu();
+        await exportRatesXlsx();
+        return;
+      }
       await runBulk(bulkHit.dataset.bulk);
       return;
     }
@@ -1592,6 +1598,7 @@ function syncBulkCounts() {
     const el = document.getElementById(id);
     if (el) el.textContent = n;
   };
+  set('bulk-xlsx', all.length);
   set('bulk-ck', state.checked.size);
   set('bulk-all', all.length);
   set('bulk-pic', all.filter((x) => (x.pics || []).length).length);
@@ -1622,6 +1629,85 @@ function bulkList(mode) {
   if (mode === 'pic') return all.filter((x) => (x.pics || []).length);
   if (mode === 'video') return all.filter((x) => !!x.video);
   return [];
+}
+
+async function exportRatesXlsx() {
+  const list = visibleList();
+  if (!list.length) return toast('当前列表里没有可导出的评价', 'error');
+
+  const typeLabel = { good: '好评', mid: '中评', bad: '差评' };
+  const detailRows = list.map((x, i) => [
+    i + 1,
+    x.nick || '',
+    x.time || '',
+    typeLabel[x.type] || '未标注',
+    x.sku || '',
+    x.content || '',
+    (x.pics || []).length,
+    x.video ? '有' : '',
+    Number(x.useful || 0),
+    x.reply || '',
+    (x.pics || []).join(' | ')
+  ]);
+
+  /* 汇总统计 Sheet */
+  const nGood = list.filter((x) => x.type === 'good').length;
+  const nMid = list.filter((x) => x.type === 'mid').length;
+  const nBad = list.filter((x) => x.type === 'bad').length;
+  const nPic = list.filter((x) => (x.pics || []).length).length;
+  const nVid = list.filter((x) => !!x.video).length;
+  const summaryRows = [
+    ['商品标题', (state.item && state.item.title) || ''],
+    ['平台', (state.item && state.item.platform) || ''],
+    ['商品ID', (state.item && state.item.itemId) || ''],
+    ['导出评价条数', list.length],
+    ['好评', nGood],
+    ['中评', nMid],
+    ['差评', nBad],
+    ['晒图条数', nPic],
+    ['视频条数', nVid]
+  ];
+
+  /* SKU 统计 Sheet */
+  const skuMap = new Map();
+  list.forEach((x) => {
+    const k = x.sku || '未标注规格';
+    const o = skuMap.get(k) || { n: 0, bad: 0 };
+    o.n += 1;
+    if (x.type === 'bad' || x.type === 'mid') o.bad += 1;
+    skuMap.set(k, o);
+  });
+  const skuRows = [...skuMap.entries()]
+    .sort((a, b) => b[1].n - a[1].n)
+    .map(([k, v]) => [k, v.n, `${((v.n / list.length) * 100).toFixed(1)}%`, v.bad, `${((v.bad / v.n) * 100).toFixed(1)}%`]);
+
+  const titlePart = String((state.item && state.item.title) || '商品评价')
+    .replace(/[\\/:*?"<>|%\r\n\t]/g, ' ')
+    .trim()
+    .slice(0, 28);
+  const filename = `${titlePart || '商品评价'}_评价分析_${list.length}条.xlsx`;
+  try {
+    await downloadMultiSheetXlsx([
+      {
+        name: '评价明细',
+        headers: ['序号', '用户名', '初评时间', '评价类型', 'SKU', '评价内容', '晒图数', '视频', '有用数', '商家回复/追评', '晒图链接'],
+        rows: detailRows
+      },
+      {
+        name: 'SKU分布',
+        headers: ['SKU规格', '评价条数', '占比', '中差评数', '中差评率'],
+        rows: skuRows
+      },
+      {
+        name: '评价汇总',
+        headers: ['指标', '数值'],
+        rows: summaryRows
+      }
+    ], filename);
+    toast(`已导出 ${list.length} 条评价（3 工作表 XLSX）`, 'success');
+  } catch (e) {
+    toast('导出失败：' + ((e && e.message) || e), 'error');
+  }
 }
 
 async function runBulk(mode) {
@@ -1893,14 +1979,17 @@ function hbarSvg(box, rows, colors) {
     preserveAspectRatio: 'xMinYMin meet',
     style: 'height:auto;max-height:100%',
   });
-  const max = Math.max(1, ...rows.map((r) => r.n));
+  const hasRate = rows.some((r) => typeof r.rate === 'number');
+  const max = hasRate
+    ? Math.max(0.25, ...rows.map((r) => r.rate || 0))
+    : Math.max(1, ...rows.map((r) => r.n));
   rows.forEach((r, i) => {
     const y = i * rowH + 6;
     const full = String(r.name || '');
     const rate = typeof r.rate === 'number' ? `　差评率 ${(r.rate * 100).toFixed(1)}%` : '';
     const samples = typeof r.samples === 'number' ? `　样本 ${r.samples} 条` : `　${r.n} 条`;
     const tipText = `${full}${rate}${samples}`;
-    const t = svg('text', { x: 0, y: y + 13, 'font-size': '11', fill: '#4b5563', class: 'hv-label' });
+    const t = svg('text', { x: 0, y: y + 13, 'font-size': '11', fill: '#475569', class: 'hv-label' });
     t.textContent = full.length > maxChars ? full.slice(0, maxChars) + '…' : full;
     t.setAttribute('data-tip', tipText);
     root.appendChild(t);
@@ -1908,19 +1997,20 @@ function hbarSvg(box, rows, colors) {
     const hot = svg('rect', { x: 0, y: y - 4, width: W, height: rowH, fill: 'transparent', class: 'hv-row' });
     hot.setAttribute('data-tip', tipText);
     root.appendChild(hot);
-    root.appendChild(svg('rect', { x: labelW, y: y + 3, width: iw, height: 14, fill: '#f1f3f7', rx: 7 }));
+    root.appendChild(svg('rect', { x: labelW, y: y + 3, width: iw, height: 14, fill: '#f1f5f9', rx: 7 }));
+    const ratioVal = hasRate ? (r.rate || 0) / max : r.n / max;
     const fillBar = svg('rect', {
       x: labelW,
       y: y + 3,
-      width: Math.max(2, (r.n / max) * iw),
+      width: Math.max(4, Math.min(iw, ratioVal * iw)),
       height: 14,
-      fill: (colors && colors[i % colors.length]) || '#0551fd',
+      fill: (colors && colors[i % colors.length]) || '#2563eb',
       rx: 7,
       class: 'hv-bar'
     });
     fillBar.setAttribute('data-tip', tipText);
     root.appendChild(fillBar);
-    const v = svg('text', { x: W - 6, y: y + 14, 'text-anchor': 'end', 'font-size': '11', fill: '#6b7280' });
+    const v = svg('text', { x: W - 6, y: y + 14, 'text-anchor': 'end', 'font-size': '11', fill: '#64748b' });
     v.textContent = r.label != null ? String(r.label) : String(r.n);
     root.appendChild(v);
   });
@@ -1942,7 +2032,7 @@ function pieSvg(box, parts) {
   const cy = H / 2;
   const r = Math.min(96, H / 2 - 12);
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}` });
-  const palette = ['#0551fd', '#38bdf8', '#22c55e', '#f5a524', '#ef4444', '#a855f7', '#14b8a6', '#f97316', '#64748b', '#ec4899'];
+  const palette = ['#2563eb', '#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6', '#14b8a6', '#f97316', '#64748b', '#ec4899'];
   let a0 = -Math.PI / 2;
   parts.slice(0, 10).forEach((p, i) => {
     const a1 = a0 + (p.n / total) * Math.PI * 2;
@@ -2097,19 +2187,31 @@ function renderAnalysis() {
           n: x.bad,
           rate: x.bad / x.n,
           samples: x.n,
-          label: `${((x.bad / x.n) * 100).toFixed(0)}%`
+          label: `${((x.bad / x.n) * 100).toFixed(1)}%`
         })),
-      ['#ef4444', '#f5a524']
+      ['#f43f5e', '#f59e0b']
     );
   }
 
-  /* 问题关键词 */
+  /* 问题关键词（小样本自动降频，若有中差评但无高频词则直接展示原句摘录，不再误报无中差评） */
   const pool = list.filter((x) => (state.kwMode === 'bad' ? x.type === 'bad' || x.type === 'mid' : x.type === 'bad'));
   $('#kw-tip').textContent = `${pool.length} 条评价文本`;
-  const words = topWords(pool, 30);
-  $('#kw-box').innerHTML = words.length
-    ? words.map((w) => `<span class="kw-tag">${esc(w.w)}<span class="n">${w.n}</span></span>`).join('')
-    : `<div class="kw-empty">${state.kwMode === 'bad' ? '当前样本中没有中差评' : '当前样本中没有差评'}</div>`;
+  const words = topWords(pool, 30, pool.length <= 12 ? 1 : pool.length <= 30 ? 2 : 3);
+  if (words.length) {
+    $('#kw-box').innerHTML = words
+      .map((w) => `<span class="kw-tag">${esc(w.w)}<span class="n">${w.n}</span></span>`)
+      .join('');
+  } else if (pool.length) {
+    const snippets = pool
+      .map((x) => String(x.content || '').trim())
+      .filter(Boolean)
+      .slice(0, 6);
+    $('#kw-box').innerHTML = snippets.length
+      ? `<div class="kw-snippets">${snippets.map((s) => `<div class="kw-snip">“${esc(s.slice(0, 80))}${s.length > 80 ? '…' : ''}”</div>`).join('')}</div>`
+      : `<div class="kw-empty">共 ${pool.length} 条${state.kwMode === 'bad' ? '中差评' : '差评'}，均未填写有效正文</div>`;
+  } else {
+    $('#kw-box').innerHTML = `<div class="kw-empty">${state.kwMode === 'bad' ? '当前样本中没有中差评' : '当前样本中没有差评'}</div>`;
+  }
 }
 
 /* ---------------- 分词（简易 2~4 字滑窗 + 停用词） ---------------- */
@@ -2123,7 +2225,8 @@ const STOP = new Set(
     .filter(Boolean)
 );
 
-function topWords(list, limit = 30) {
+function topWords(list, limit = 30, minFreq = null) {
+  const threshold = minFreq != null ? minFreq : (list.length <= 12 ? 1 : list.length <= 30 ? 2 : 3);
   const freq = new Map();
   list.forEach((it) => {
     const txt = String(it.content || '')
@@ -2157,7 +2260,7 @@ function topWords(list, limit = 30) {
   });
 
   const arr = [...freq.entries()]
-    .filter(([w, n]) => n >= 3 && w.length >= 2)
+    .filter(([w, n]) => n >= threshold && w.length >= 2)
     .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length);
 
   /* 去碎片：若短词几乎完全被一个更高频的长词包含，就丢掉短词

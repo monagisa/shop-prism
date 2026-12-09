@@ -1,10 +1,8 @@
 /**
- * ui/shopcard.js —— 店铺档案
+ * ui/shopcard.js —— 跨平台店铺档案
  *
- * 数据全部来自商品页内嵌的 storeCardVO（天猫/淘宝详情页都有）：
- *   overallScore 综合体验分、starNum 星级、creditLevel 信用等级、
- *   evaluates[3] 宝贝质量/物流速度/服务保障、labelList 店铺标签、shopUrl 进店链接
- * 拿不到的字段显示 —，不编造。
+ * 支持淘宝/天猫（storeCardVO）、京东（BatchGetShopInfoByVenderId）、
+ * 1688（offerBaseInfo + queryDsrRateDataV2）等店铺档案展示。
  */
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,6 +12,16 @@ function stars(score) {
   return Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('');
 }
 
+function platformBadge(sellerType, platform) {
+  const t = String(sellerType || '').toUpperCase();
+  if (t === 'B') return '天猫';
+  if (t === 'C') return '淘宝';
+  if (t === 'JD_SELF') return '京东自营';
+  if (t === 'JD') return '京东';
+  if (t === '1688') return '1688';
+  return platform || '';
+}
+
 export function openShopCard({ shop, onClose }) {
   const old = document.getElementById('dts_shopcard_mask');
   if (old) old.remove();
@@ -21,7 +29,8 @@ export function openShopCard({ shop, onClose }) {
   const s = shop || {};
   const evaluates = (s.evaluates || []).slice(0, 3);
   const labels = (s.labels || []).slice(0, 6);
-  const isTmall = String(s.sellerType || '').toUpperCase() === 'B';
+  const badge = platformBadge(s.sellerType, s.platform);
+  const scoreVal = s.overallScore || s.starNum || '';
 
   const mask = document.createElement('div');
   mask.id = 'dts_shopcard_mask';
@@ -32,20 +41,21 @@ export function openShopCard({ shop, onClose }) {
         <div class="dts-sc-id">
           <div class="dts-sc-name">${esc(s.shopName || '店铺档案')}</div>
           <div class="dts-sc-meta">
-            信用等级 <b>${esc(s.creditLevel || '—')}</b>
-            ${s.sellerType ? `<span class="dts-sc-tag">${isTmall ? '天猫' : '淘宝'}</span>` : ''}
+            ${s.creditLevel ? `信用等级 <b>${esc(s.creditLevel)}</b>` : '<span>店铺公开档案</span>'}
+            ${badge ? `<span class="dts-sc-tag">${esc(badge)}</span>` : ''}
           </div>
         </div>
         <button class="dts-sc-close" title="关闭">✕</button>
       </header>
 
+      ${scoreVal ? `
       <section class="dts-sc-sec">
         <h4>综合体验</h4>
         <div class="dts-sc-overall">
-          <span class="dts-sc-stars">${stars(s.overallScore || s.starNum)}</span>
-          <b>${esc(s.overallScore || s.starNum || '—')}</b>
+          <span class="dts-sc-stars">${stars(scoreVal)}</span>
+          <b>${esc(scoreVal)}</b>
         </div>
-      </section>
+      </section>` : ''}
 
       <section class="dts-sc-sec">
         <h4>评分详情</h4>
@@ -56,18 +66,17 @@ export function openShopCard({ shop, onClose }) {
                 <span>${esc(e.title)}</span>
                 <b>${esc(e.score || '—')}</b>
               </div>`).join('')
-            : '<div class="dts-sc-empty">这个店铺没有公开评分</div>'}
+            : '<div class="dts-sc-empty">当前店铺未公开三项细分评分</div>'}
         </div>
       </section>
 
+      ${labels.length ? `
       <section class="dts-sc-sec">
         <h4>店铺标签</h4>
         <div class="dts-sc-labels">
-          ${labels.length
-            ? labels.map((l) => `<span>${esc(l.contentDesc || l.text || '')}</span>`).join('')
-            : '<div class="dts-sc-empty">暂无店铺标签</div>'}
+          ${labels.map((l) => `<span>${esc(l.contentDesc || l.text || '')}</span>`).join('')}
         </div>
-      </section>
+      </section>` : ''}
 
       <footer class="dts-sc-ft">
         ${s.shopUrl ? `<a class="sp-btn sp-btn--secondary" href="${esc(s.shopUrl)}" target="_blank" rel="noreferrer">进店看看</a>` : ''}

@@ -75,14 +75,17 @@ export function openTaskModal(cfg) {
   let lastRow = null;
   let pct = 0;
 
-  /* 进度：数值缓动 + 阶段类名（下载 / 打包 / 保存 / 完成） */
+  /* 进度：数值缓动 + 阶段类名（下载 / 打包 / 保存 / 完成 / 警告 / 失败） */
   function setPct(v, mode) {
     pct = Math.max(pct, Math.min(100, Math.round(v)));
     barEl.style.width = pct + '%';
     if (pctEl) pctEl.textContent = pct;
-    barWrap.classList.toggle('is-running', mode !== 'done');
+    const ended = mode === 'done' || mode === 'warn' || mode === 'fail';
+    barWrap.classList.toggle('is-running', !ended);
     barWrap.classList.toggle('is-zip', mode === 'zip');
     barWrap.classList.toggle('is-done', mode === 'done');
+    barWrap.classList.toggle('is-warn', mode === 'warn');
+    barWrap.classList.toggle('is-fail', mode === 'fail');
   }
 
   function render() {
@@ -145,8 +148,10 @@ export function openTaskModal(cfg) {
       setPct(98, 'download');
     }
     if (name === 'done') {
-      setPct(100, 'done');
-      dialogEl.classList.add('is-done');
+      const mode = info.fail ? (info.ok ? 'warn' : 'fail') : 'done';
+      setPct(100, mode);
+      dialogEl.classList.remove('is-done', 'is-warn', 'is-fail');
+      dialogEl.classList.add(`is-${mode}`);
       stageEl.textContent = info.fail ? `完成：成功 ${info.ok} 个，失败 ${info.fail} 个` : `全部完成，共 ${info.ok} 个文件`;
       noteEl.textContent = info.fail ? '失败项已写成「(请自行下载).txt」放进压缩包' : '';
       render();
@@ -174,7 +179,7 @@ export function openTaskModal(cfg) {
       });
       counts.fail = 0;
       counts.ok = counts.total - failed.length;
-      dialogEl.classList.remove('is-done');
+      dialogEl.classList.remove('is-done', 'is-warn', 'is-fail');
       render();
       cfg.onRetry(failed.map(({ i }) => i));
     }

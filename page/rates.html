@@ -13,9 +13,9 @@
       <span class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4 4 18.8h16L12 4.4Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M1.4 11.7h4.9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M14.9 9.7 22.5 5.6" stroke="#ffdf8a" stroke-width="1.7" stroke-linecap="round"/><path d="M16.2 11.9h6.3" stroke="#9bf0be" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 14.1 22.5 18.2" stroke="#ffb3b3" stroke-width="1.7" stroke-linecap="round"/></svg></span>
       <span class="brand-name">商品评价</span>
     </div>
-    <div class="tipbar">
-      <span class="tip-ico">!</span>
-      <span>ShopPrism 全新升级：评价全量采集、多平台导出、SKU 与词频分析已就绪</span>
+    <div class="meta-bar" id="meta-bar">
+      <span class="meta-dot"></span>
+      <span>全本地采集与分析 · 数据不上传</span>
     </div>
     <div class="top-ops">
       <button class="tbtn" data-act="clear-cache">清理缓存</button>
@@ -69,6 +69,7 @@
               批量下载 <i class="caret">▾</i>
             </button>
             <div class="bulk-menu" id="bulk-menu">
+              <button data-bulk="xlsx">导出表格 (多表 XLSX)<b id="bulk-xlsx">0</b></button>
               <button data-bulk="checked">下载选中<b id="bulk-ck">0</b></button>
               <button data-bulk="all">下载全部<b id="bulk-all">0</b></button>
               <button data-bulk="pic">下载带图评价<b id="bulk-pic">0</b></button>

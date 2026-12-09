@@ -31,23 +31,23 @@
 #dts_bsu_mask .dts-btn:hover,
 #dts_bsu_prev .dts-btn:hover,
 #dts_ana_mask .dts-btn:hover {
-  border-color: var(--dts-primary, #0551fd);
-  color: var(--dts-primary, #0551fd);
+  border-color: var(--sp-accent, #2563eb);
+  color: var(--sp-accent, #2563eb);
 }
 
 #dts_bsu_mask .dts-btn.primary,
 #dts_bsu_prev .dts-btn.primary,
 #dts_ana_mask .dts-btn.primary {
-  background: var(--dts-primary, #0551fd);
-  border-color: var(--dts-primary, #0551fd);
+  background: var(--sp-ink, #0f172a);
+  border-color: var(--sp-ink, #0f172a);
   color: #fff;
 }
 
 #dts_bsu_mask .dts-btn.primary:hover,
 #dts_bsu_prev .dts-btn.primary:hover,
 #dts_ana_mask .dts-btn.primary:hover {
-  background: #0448e0;
-  border-color: #0448e0;
+  background: #1e293b;
+  border-color: #1e293b;
   color: #fff;
 }
 

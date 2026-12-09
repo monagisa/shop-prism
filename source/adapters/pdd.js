@@ -107,6 +107,21 @@ async function h5Embedded() {
 
   const urls = (arr) => (Array.isArray(arr) ? arr.map((x) => (typeof x === 'string' ? x : (x && x.url) || '')).filter(Boolean) : []);
 
+  const skuDetails = Array.isArray(g.skus) ? g.skus.slice(0, 300).map((s) => {
+    const specs = Array.isArray(s.specs)
+      ? s.specs.map((sp) => (sp.spec_key ? `${sp.spec_key}:${sp.spec_value}` : sp.spec_value)).filter(Boolean).join(' / ')
+      : String(s.specName || '');
+    const gp = Number(s.groupPrice || s.group_price || s.normalPrice || 0);
+    return {
+      skuId: String(s.skuID || s.skuId || s.sku_id || ''),
+      specs: specs || String(s.skuID || ''),
+      price: gp > 0 ? String(gp > 1000 ? (gp / 100).toFixed(2) : gp) : '',
+      promoPrice: '',
+      stock: s.quantity != null ? String(s.quantity) : '',
+      imageUrl: s.thumbUrl ? pddPic(s.thumbUrl) : ''
+    };
+  }) : [];
+
   return {
     title: g.goodsName || '',
     itemId: String(g.goodsID || ''),
@@ -114,6 +129,7 @@ async function h5Embedded() {
     descImages: uniq(urls(g.detailGallery).map(pddPic)),
     videos: uniq(urls(g.videoGallery)),
     skuCount: Array.isArray(g.skus) ? g.skus.length : 0,
+    skuDetails,
     price: (() => {
       const n = Number(g.minOnSaleGroupPrice || g.minGroupPrice || 0);
       return n > 0 ? String(n / 100) : '';
@@ -297,6 +313,7 @@ base.extract = async function () {
       if (em.images.length) r.images = uniq([...em.images, ...r.images]);
       r.extra = Object.assign({}, r.extra || {}, { dataFrom: 'h5-embed' });
       if (em.skuCount) r.extra.skuCount = em.skuCount;
+      if (em.skuDetails && em.skuDetails.length) r.extra.skuDetails = em.skuDetails;
     } else {
       kickH5(goodsId); /* 后台等 rawData，拿到后会触发刷新 */
     }

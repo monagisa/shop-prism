@@ -1,76 +1,249 @@
 /**
- * ui/listpanel.js —— 列表页（搜索页 / 店铺页 / 类目页）商品卡片面板
- *
- * 和数据页面板（datapanel）的区别：那边是「把 <table> 搬出来」，
- * 这边是「把几十个商品卡片整理成表格」——列表页的商品从来不是 <table>，
- * 所以扫描逻辑在 adapters/list.js，这里只管展示和导出。
+ * ui/listpanel.js —— 列表页商品面板（搜索页 / 店铺页 / 类目页 / 订单页）
  *
  * 能力：
- *   · 扫当前页所有商品卡片（只读 DOM，不滚动、不点击）
- *   · 勾选后导出 CSV / 打包下载主图
- *   · 点标题打开商品详情页
- *   · 手动刷新（用户滚动加载更多后点一下）
+ *   · 商品列表：筛选排序、搜索查排名（按商品ID/店铺名定位第几位）、批量加入选品池、CSV/XLSX/主图下载
+ *   · 主图墙（车图对比）：3 列大图平铺对比竞品首图点击卖点，勾选一键批量下载车图
+ *   · 市场分析：均价/区间、销量头部集中度（Top5 占比）、价格带分布、全市场标题高频词、店铺分布
  */
 import { scanList, isOrderPage } from '../adapters/list.js';
 import { downloadText, downloadFiles, safePath } from '../core/downloader.js';
-import { downloadXlsx } from '../core/xlsx.js';
+import { downloadXlsx, downloadMultiSheetXlsx } from '../core/xlsx.js';
+import { extractRoots } from '../core/suggest.js';
+import { savePoolItem } from '../core/pool.js';
 
 const CSS_ID = 'sp_list_css';
 const ROOT_ID = 'dts_item';
+const PILL_ID = 'dts_item_pill';
+
+const MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4 4 18.8h16L12 4.4Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M1.4 11.7h4.9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M14.9 9.7 22.5 5.6" stroke="#ffdf8a" stroke-width="1.7" stroke-linecap="round"/><path d="M16.2 11.9h6.3" stroke="#9bf0be" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 14.1 22.5 18.2" stroke="#ffb3b3" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+const REFRESH = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.1 8a5.1 5.1 0 1 1-1.55-3.63" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.3 2.7v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const COLLAPSE = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.6 3.6 5.2 8l4.4 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const CSS = `
-.spl-wrap{position:fixed;right:14px;top:96px;width:392px;max-height:calc(100vh - 130px);z-index:2147483000;
-  display:flex;flex-direction:column;background:var(--sp-bg,#fff);border:1px solid var(--sp-line,rgba(15,17,21,.12));
-  border-radius:var(--sp-r-lg,12px);box-shadow:0 12px 40px rgba(15,17,21,.16);
-  font:12px/1.5 var(--sp-font,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--sp-ink,#0f1115);overflow:hidden}
-.spl-top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--sp-line,rgba(15,17,21,.1));flex:0 0 auto}
-.spl-title{font-weight:600;font-size:13px}
-.spl-count{color:var(--sp-muted,#6b7280);font-size:11px}
+.spl-wrap{position:fixed;right:0;top:84px;width:416px;max-height:calc(100vh - 104px);z-index:2147483000;
+  display:flex;flex-direction:column;background:#f8fafc;border:1px solid rgba(15,23,42,.09);border-right:0;
+  border-radius:14px 0 0 14px;box-shadow:0 4px 12px rgba(15,23,42,.06),0 18px 40px -12px rgba(15,23,42,.16);
+  font:12px/1.55 var(--sp-font,"Inter",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif);
+  color:#0f172a;overflow:hidden;font-variant-numeric:tabular-nums}
+.spl-wrap,.spl-wrap *{box-sizing:border-box}
+.spl-top{display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(255,255,255,.94);
+  backdrop-filter:blur(14px);border-bottom:1px solid rgba(15,23,42,.07);flex:0 0 auto}
+.spl-logo{width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#0f172a,#1e293b);
+  box-shadow:0 2px 5px rgba(15,23,42,.18);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.spl-logo svg{width:14px;height:14px;display:block}
+.spl-title{font-weight:600;font-size:13.5px;color:#0f172a;letter-spacing:-.01em}
+.spl-pill{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;
+  background:#eff6ff;color:#2563eb;border:1px solid rgba(37,99,235,.14);font-size:10.5px;font-weight:600;white-space:nowrap}
 .spl-sp{flex:1}
-.spl-btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--sp-line-strong,rgba(15,17,21,.22));
-  background:#fff;color:var(--sp-ink,#0f1115);font:inherit;cursor:pointer;transition:background .15s}
-.spl-btn:hover{background:var(--sp-surface,#f6f7f9)}
-.spl-btn.primary{background:var(--sp-action,#0551fd);border-color:var(--sp-action,#0551fd);color:#fff}
-.spl-btn.primary:hover{filter:brightness(1.06)}
-.spl-btn:disabled{opacity:.45;cursor:not-allowed}
-.spl-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--sp-line,rgba(15,17,21,.1));flex:0 0 auto;flex-wrap:wrap}
-.spl-bar label{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
-.spl-list{flex:1 1 auto;overflow:auto;padding:4px 0}
-.spl-row{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--sp-line,rgba(15,17,21,.06));align-items:flex-start}
-.spl-row:hover{background:var(--sp-surface,#f6f7f9)}
-.spl-row input{margin-top:2px;flex:0 0 auto}
-.spl-thumb{width:52px;height:52px;flex:0 0 auto;border-radius:6px;object-fit:cover;background:var(--sp-surface-2,#eef0f4);cursor:zoom-in}
-.spl-main{flex:1 1 auto;min-width:0}
-.spl-name{font-size:12px;line-height:1.4;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
-.spl-name:hover{color:var(--sp-action,#0551fd)}
-.spl-meta{display:flex;gap:10px;color:var(--sp-muted,#6b7280);font-size:11px;flex-wrap:wrap}
-.spl-price{color:#e5484d;font-weight:600}
-.spl-empty{padding:28px 16px;text-align:center;color:var(--sp-muted,#6b7280);line-height:1.7}
-.spl-foot{padding:8px 12px;border-top:1px solid var(--sp-line,rgba(15,17,21,.1));color:var(--sp-muted,#6b7280);font-size:11px;flex:0 0 auto}
+.spl-op{width:26px;height:26px;border-radius:7px;border:0;background:transparent;color:#64748b;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
+.spl-op:hover{background:#f1f5f9;color:#0f172a}
+.spl-op svg{width:14px;height:14px;display:block}
 
-/* 收起后的小竖条：与素材面板折叠条同款（石墨底 + 两个灰色圆角方块） */
-.spl-rail{position:fixed;right:14px;top:96px;z-index:2147483000;display:flex;flex-direction:column;
-  align-items:center;gap:6px;padding:8px 6px;background:#1a1d21;border-radius:10px;
-  box-shadow:0 4px 18px rgba(15,23,42,.2);user-select:none}
-.spl-rail .spl-ball{width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.18);
-  color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
-  transition:background .15s}
-.spl-rail .spl-ball:hover{background:rgba(255,255,255,.32)}
-.spl-rail .spl-ball svg{display:block;width:17px;height:17px}
+.spl-tabs{display:flex;gap:2px;padding:7px 12px 0;background:#fff;border-bottom:1px solid rgba(15,23,42,.07);flex:0 0 auto}
+.spl-tab{position:relative;padding:6px 11px 8px;border:0;background:transparent;color:#64748b;
+  font:500 12px/1 inherit;cursor:pointer;transition:color .15s}
+.spl-tab:hover{color:#0f172a}
+.spl-tab.on{color:#2563eb;font-weight:600}
+.spl-tab.on::after{content:"";position:absolute;left:9px;right:9px;bottom:0;height:2px;border-radius:2px 2px 0 0;background:#2563eb}
+
+.spl-filter{display:flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid rgba(15,23,42,.06);flex:0 0 auto}
+.spl-search{flex:1;min-width:0;height:28px;padding:0 9px;border:1px solid rgba(15,23,42,.13);border-radius:7px;
+  background:#f8fafc;color:#0f172a;font:400 12px/1 inherit;outline:none;transition:border-color .15s,background .15s}
+.spl-search:focus{background:#fff;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.spl-sort{height:28px;padding:0 7px;border:1px solid rgba(15,23,42,.13);border-radius:7px;
+  background:#fff;color:#334155;font:500 11.5px/1 inherit;outline:none;cursor:pointer}
+
+.spl-rankbar{display:flex;align-items:center;gap:6px;padding:6px 12px;background:#f8fafc;border-bottom:1px solid rgba(15,23,42,.06);font-size:11.5px}
+.spl-rankbar input{flex:1;min-width:0;height:25px;padding:0 8px;border:1px solid rgba(15,23,42,.12);border-radius:6px;background:#fff;font:11.5px/1 inherit;outline:none}
+.spl-rankbar input:focus{border-color:#2563eb}
+.spl-rank-res{font-size:11px;font-weight:600;color:#2563eb;white-space:nowrap}
+.spl-rank-res.miss{color:#94a3b8;font-weight:400}
+
+.spl-bar{display:flex;align-items:center;gap:5px;padding:7px 12px;background:#f8fafc;
+  border-bottom:1px solid rgba(15,23,42,.06);flex:0 0 auto;flex-wrap:wrap}
+.spl-bar label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;color:#334155;font-weight:500;margin-right:auto}
+.spl-btn{height:26px;padding:0 8px;border-radius:7px;border:1px solid rgba(15,23,42,.14);
+  background:#fff;color:#0f172a;font:500 11px/1 inherit;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.04);
+  transition:background .15s,border-color .15s;white-space:nowrap}
+.spl-btn:hover:not(:disabled){background:#f1f5f9;border-color:rgba(15,23,42,.24)}
+.spl-btn.primary{background:#0f172a;border-color:#0f172a;color:#fff}
+.spl-btn.primary:hover:not(:disabled){background:#1e293b}
+.spl-btn:disabled{opacity:.42;cursor:not-allowed}
+
+.spl-body{flex:1 1 auto;min-height:0;overflow:auto;padding:8px 10px}
+.spl-row{display:flex;gap:9px;padding:9px 10px;margin-bottom:6px;border-radius:10px;background:#fff;
+  border:1px solid rgba(15,23,42,.07);align-items:flex-start;transition:border-color .14s,box-shadow .14s}
+.spl-row:hover{border-color:rgba(37,99,235,.28);box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.spl-row.hit{border-color:#2563eb;background:#eff6ff;box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.spl-row input{margin-top:3px;flex:0 0 auto;accent-color:#2563eb;cursor:pointer}
+.spl-rank-num{min-width:20px;height:18px;border-radius:5px;background:#f1f5f9;color:#64748b;font-size:10px;font-weight:600;
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:2px}
+.spl-thumb{width:52px;height:52px;flex:0 0 auto;border-radius:8px;object-fit:cover;background:#f1f5f9;
+  border:1px solid rgba(15,23,42,.06);cursor:zoom-in}
+.spl-main{flex:1 1 auto;min-width:0}
+.spl-name{font-size:12px;font-weight:500;line-height:1.42;color:#0f172a;margin-bottom:4px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.spl-name:hover{color:#2563eb}
+.spl-meta{display:flex;gap:8px;color:#64748b;font-size:11px;flex-wrap:wrap;align-items:center}
+.spl-price{color:#e11d48;font-weight:600;font-size:12px}
+.spl-shop{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spl-empty{padding:32px 16px;text-align:center;color:#94a3b8;line-height:1.75}
+
+/* 主图/车图对比墙 */
+.spl-wall{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.spl-wcard{position:relative;border-radius:10px;overflow:hidden;background:#fff;border:1.5px solid rgba(15,23,42,.08);
+  cursor:pointer;transition:border-color .14s,transform .14s}
+.spl-wcard:hover{transform:translateY(-1px);border-color:rgba(37,99,235,.4)}
+.spl-wcard.on{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.16)}
+.spl-wcard img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#f1f5f9}
+.spl-wcard-rank{position:absolute;top:5px;left:5px;padding:1px 5px;border-radius:5px;background:rgba(15,23,42,.72);color:#fff;font-size:10px;font-weight:600}
+.spl-wcard-ck{position:absolute;top:5px;right:5px;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.9);
+  border:1.5px solid rgba(15,23,42,.25)}
+.spl-wcard.on .spl-wcard-ck{background:#2563eb;border-color:#2563eb}
+.spl-wcard.on .spl-wcard-ck::after{content:"";position:absolute;left:4.5px;top:1.5px;width:4px;height:8px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(42deg)}
+.spl-wcard-ft{padding:5px 6px;display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10.5px;background:#fff}
+.spl-wcard-ft b{color:#e11d48;font-weight:600}
+.spl-wcard-ft span{color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 市场分析页 */
+.spl-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.spl-kpi{padding:10px 12px;border-radius:10px;background:#fff;border:1px solid rgba(15,23,42,.07)}
+.spl-kpi span{display:block;font-size:10.5px;color:#64748b;margin-bottom:2px}
+.spl-kpi b{font-size:16px;font-weight:700;color:#0f172a}
+.spl-kpi em{display:block;font-style:normal;font-size:10px;color:#64748b;margin-top:2px}
+.spl-kpi.accent b{color:#2563eb}
+.spl-card{padding:11px 12px;border-radius:11px;background:#fff;border:1px solid rgba(15,23,42,.07);margin-bottom:10px}
+.spl-card-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.spl-card-hd b{font-size:12px;font-weight:600;color:#0f172a;padding-left:8px;position:relative}
+.spl-card-hd b::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:2.5px;height:11px;border-radius:2px;background:#2563eb}
+.spl-card-hd span{font-size:10.5px;color:#94a3b8}
+.spl-dist-row{display:grid;grid-template-columns:98px 1fr 56px;align-items:center;gap:8px;margin-bottom:6px;font-size:11.5px}
+.spl-dist-l{color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spl-dist-track{height:8px;border-radius:999px;background:#f1f5f9;overflow:hidden}
+.spl-dist-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#3b82f6,#2563eb)}
+.spl-dist-n{text-align:right;color:#64748b;font-size:10.5px;white-space:nowrap}
+.spl-words{display:flex;flex-wrap:wrap;gap:6px}
+.spl-word{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;background:#f8fafc;
+  border:1px solid rgba(15,23,42,.08);color:#334155;font-size:11px;cursor:pointer}
+.spl-word:hover{background:#eff6ff;border-color:rgba(37,99,235,.3);color:#2563eb}
+.spl-word em{font-style:normal;font-size:10px;color:#2563eb;font-weight:600}
+
+.spl-foot{padding:8px 12px;border-top:1px solid rgba(15,23,42,.07);background:#fff;color:#94a3b8;font-size:10.5px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between}
+
+/* 统一浅色毛玻璃收起竖条 */
+.spl-rail{position:fixed;right:0;top:84px;z-index:2147483000;display:flex;flex-direction:column;
+  align-items:center;gap:6px;padding:8px 6px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);
+  border:1px solid rgba(15,23,42,.09);border-right:0;border-radius:12px 0 0 12px;
+  box-shadow:0 4px 16px rgba(15,23,42,.12);user-select:none}
+.spl-rail .spl-ball{width:32px;height:32px;border-radius:9px;background:#f1f5f9;border:1px solid rgba(15,23,42,.07);
+  color:#334155;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
+.spl-rail .spl-ball[data-rail="expand"]{background:linear-gradient(145deg,#0f172a,#1e293b);color:#fff;border-color:transparent;box-shadow:0 2px 6px rgba(15,23,42,.2)}
+.spl-rail .spl-ball:hover{background:#e2e8f0;color:#0f172a}
+.spl-rail .spl-ball[data-rail="expand"]:hover{background:#1e293b;color:#fff}
+.spl-rail .spl-ball svg{display:block;width:16px;height:16px}
 .spl-wrap[hidden]{display:none!important}
 `;
 
-let state = { items: [], checked: new Set(), platform: null };
-
-/* 收起后靠这根竖条回来；popup 里的「打开面板」也走 openListPanel() */
-const PILL_ID = 'dts_item_pill';
+let state = { items: [], checked: new Set(), platform: null, tab: 'list', q: '', rankQ: '', sort: 'default' };
 let currentMod = null;
 
-/* 与素材面板 MARK 同一个棱镜图标（白三角 + 三色分光） */
-const MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4 4 18.8h16L12 4.4Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M1.4 11.7h4.9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M14.9 9.7 22.5 5.6" stroke="#ffdf8a" stroke-width="1.7" stroke-linecap="round"/><path d="M16.2 11.9h6.3" stroke="#9bf0be" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 14.1 22.5 18.2" stroke="#ffb3b3" stroke-width="1.7" stroke-linecap="round"/></svg>`;
-const REFRESH = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.1 8a5.1 5.1 0 1 1-1.55-3.63" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.3 2.7v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const esc = (s) => String(s == null ? '' : s)
+  .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** 收起：面板隐藏，换成素材面板同款的小竖条 */
+function toPriceNum(p) {
+  const m = String(p || '').replace(/,/g, '').match(/[\d.]+/);
+  return m ? parseFloat(m[0]) : NaN;
+}
+
+function toSoldNum(s) {
+  const m = String(s || '').replace(/,/g, '').match(/([\d.]+)\s*(万|千)?/);
+  if (!m) return 0;
+  let n = parseFloat(m[1]);
+  if (m[2] === '万') n *= 10000;
+  if (m[2] === '千') n *= 1000;
+  return n;
+}
+
+function visibleIndices() {
+  const q = state.q.trim().toLowerCase();
+  let arr = state.items.map((it, idx) => ({ it, idx }));
+  if (q) {
+    arr = arr.filter(({ it }) => `${it.title} ${it.shop} ${it.id} ${it.price}`.toLowerCase().includes(q));
+  }
+  if (state.sort === 'price-asc') {
+    arr.sort((a, b) => (toPriceNum(a.it.price) || 1e9) - (toPriceNum(b.it.price) || 1e9));
+  } else if (state.sort === 'price-desc') {
+    arr.sort((a, b) => (toPriceNum(b.it.price) || -1) - (toPriceNum(a.it.price) || -1));
+  } else if (state.sort === 'sold-desc') {
+    arr.sort((a, b) => toSoldNum(b.it.sold) - toSoldNum(a.it.sold));
+  }
+  return arr;
+}
+
+/** 纯前端市场分析：均价/价格带/销量头部集中度(CR5)/标题高频卖点词/店铺分布 */
+function computeAnalytics(items) {
+  const prices = items.map((x) => toPriceNum(x.price)).filter((n) => Number.isFinite(n) && n > 0);
+  const avg = prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : 0;
+  const min = prices.length ? Math.min(...prices) : 0;
+  const max = prices.length ? Math.max(...prices) : 0;
+
+  /* 销量头部集中度（Top5 占比 CR5） */
+  const solds = items.map((x) => toSoldNum(x.sold)).filter((n) => n > 0).sort((a, b) => b - a);
+  const totalSold = solds.reduce((a, b) => a + b, 0);
+  const top5Sold = solds.slice(0, 5).reduce((a, b) => a + b, 0);
+  const cr5 = totalSold > 0 ? Math.round((top5Sold / totalSold) * 100) : null;
+  const cr5Hint = cr5 == null
+    ? '暂无销量数据'
+    : cr5 >= 65
+      ? '头部高度垄断 · 谨慎切入'
+      : cr5 >= 40
+        ? '竞争格局温和 · 可做差异化'
+        : '流量充分分散 · 新手友好';
+
+  /* 价格带 5 档 */
+  const bands = [];
+  if (prices.length) {
+    if (max <= min) {
+      bands.push({ label: `¥${min.toFixed(0)}`, count: prices.length });
+    } else {
+      const step = Math.max(1, Math.ceil((max - min) / 5));
+      for (let i = 0; i < 5; i++) {
+        const lo = Math.floor(min + i * step);
+        const hi = i === 4 ? Math.ceil(max) : Math.floor(min + (i + 1) * step);
+        const cnt = prices.filter((p) => (i === 4 ? p >= lo && p <= hi : p >= lo && p < hi)).length;
+        if (cnt > 0) bands.push({ label: `¥${lo} ~ ¥${hi}`, count: cnt });
+      }
+    }
+  }
+
+  /* 全市场标题高频词根 */
+  const wordMap = new Map();
+  items.forEach((it) => {
+    const unique = new Set(extractRoots(it.title || ''));
+    unique.forEach((w) => {
+      if (w.length < 2 || w.length > 8) return;
+      wordMap.set(w, (wordMap.get(w) || 0) + 1);
+    });
+  });
+  const topWords = [...wordMap.entries()]
+    .filter(([, c]) => c >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 18);
+
+  /* 店铺分布 */
+  const shopMap = new Map();
+  items.forEach((it) => {
+    const s = (it.shop || '').trim();
+    if (!s) return;
+    shopMap.set(s, (shopMap.get(s) || 0) + 1);
+  });
+  const shops = [...shopMap.entries()].sort((a, b) => b[1] - a[1]);
+
+  return { total: items.length, priced: prices.length, avg, min, max, cr5, cr5Hint, bands, topWords, shops };
+}
+
 function collapse(root) {
   root.hidden = true;
   if (document.getElementById(PILL_ID)) return syncPill();
@@ -78,7 +251,7 @@ function collapse(root) {
   rail.id = PILL_ID;
   rail.className = 'spl-rail';
   rail.innerHTML = `<span class="spl-ball" data-rail="expand">${MARK}</span>
-    <span class="spl-ball" data-rail="refresh">${REFRESH}</span>`;
+    <span class="spl-ball" data-rail="refresh" title="重新扫描">${REFRESH}</span>`;
   rail.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-rail]');
     if (!b) return;
@@ -94,7 +267,6 @@ function collapse(root) {
   syncPill();
 }
 
-/** 只更新 tooltip 里的条数（竖条上不显示文字，和素材面板一致） */
 function syncPill() {
   const rail = document.getElementById(PILL_ID);
   if (!rail) return;
@@ -102,7 +274,6 @@ function syncPill() {
   if (b) b.title = state.items.length ? `展开商品列表（${state.items.length} 个）` : '展开商品列表';
 }
 
-/** 展开：把胶囊收掉，面板显示出来 */
 function expand() {
   const pill = document.getElementById(PILL_ID);
   if (pill) pill.remove();
@@ -112,18 +283,14 @@ function expand() {
     refresh(root);
     return;
   }
-  /* 面板被彻底移除（比如换页），重新挂一次 */
   if (currentMod) mountListPanel(currentMod);
 }
 
-/** 给 popup / 内容脚本用的对外入口 */
 export function openListPanel() {
   expand();
 }
 
-const esc = (s) => String(s == null ? '' : s)
-  .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
+let tipTimer = 0;
 function tip(text, type = 'info', ms = 1800) {
   let box = document.getElementById('sp_list_tip');
   if (!box) {
@@ -131,45 +298,176 @@ function tip(text, type = 'info', ms = 1800) {
     box.id = 'sp_list_tip';
     box.style.cssText = [
       'position:fixed', 'left:50%', 'bottom:32px', 'transform:translateX(-50%)',
-      'z-index:2147483600', 'padding:8px 14px', 'border-radius:8px',
-      'font:12px/1.4 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif',
-      'color:#fff', 'pointer-events:none', 'opacity:0', 'transition:opacity .2s'
+      'z-index:2147483600', 'padding:8px 14px', 'border-radius:9px',
+      'font:500 12px/1.4 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif',
+      'color:#fff', 'pointer-events:none', 'opacity:0', 'transition:opacity .18s',
+      'box-shadow:0 8px 24px rgba(15,23,42,.22)'
     ].join(';');
     document.body.appendChild(box);
   }
   box.textContent = text;
-  box.style.background = type === 'error' ? '#e5484d' : type === 'warning' ? '#f5a524' : '#0f1115';
+  box.style.background = type === 'error' ? '#e11d48' : type === 'warning' ? '#d97706' : '#0f172a';
   box.style.opacity = '1';
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => { box.style.opacity = '0'; }, ms);
 }
-let tipTimer = 0;
 
-function renderList(root) {
-  const box = root.querySelector('.spl-list');
-  const { items } = state;
+/** 查排名定位 */
+function findRankMatches() {
+  const q = state.rankQ.trim().toLowerCase();
+  if (!q) return [];
+  const hits = [];
+  state.items.forEach((it, i) => {
+    if (String(it.id || '').toLowerCase().includes(q) || String(it.shop || '').toLowerCase().includes(q)) {
+      hits.push(i);
+    }
+  });
+  return hits;
+}
 
-  if (!items.length) {
-    box.innerHTML = `<div class="spl-empty">这个页面没扫到商品卡片。<br>
-      可能还在加载，或者它不是商品列表页。<br>
-      滚到有商品的位置后点右上角「刷新」。</div>`;
+function renderRankResult(root) {
+  const resEl = root.querySelector('#spl-rank-res');
+  if (!resEl) return;
+  if (!state.rankQ.trim()) {
+    resEl.textContent = '';
+    resEl.className = 'spl-rank-res';
+    return;
+  }
+  const hits = findRankMatches();
+  if (!hits.length) {
+    resEl.textContent = `当前页未上榜（共 ${state.items.length} 个）`;
+    resEl.className = 'spl-rank-res miss';
+  } else {
+    resEl.textContent = `第 ${hits.map((i) => i + 1).slice(0, 3).join(' / ')} 位（共 ${hits.length} 个）`;
+    resEl.className = 'spl-rank-res';
+  }
+}
+
+function renderBody(root) {
+  const box = root.querySelector('.spl-body');
+  const filterRow = root.querySelector('.spl-filter');
+  const rankRow = root.querySelector('.spl-rankbar');
+  const actionRow = root.querySelector('.spl-bar');
+
+  const isStats = state.tab === 'stats';
+  if (filterRow) filterRow.style.display = isStats ? 'none' : '';
+  if (rankRow) rankRow.style.display = state.tab === 'list' ? '' : 'none';
+  if (actionRow) actionRow.style.display = isStats ? 'none' : '';
+
+  if (isStats) {
+    const st = computeAnalytics(state.items);
+    if (!st.total) {
+      box.innerHTML = '<div class="spl-empty">暂无已扫描的商品，无法生成市场分析。</div>';
+      return;
+    }
+    const maxBand = Math.max(1, ...st.bands.map((b) => b.count));
+    const maxShop = Math.max(1, ...(st.shops.slice(0, 8).map((s) => s[1])));
+    box.innerHTML = `
+      <div class="spl-kpis">
+        <div class="spl-kpi accent"><span>已扫商品 / 店铺</span><b>${st.total} / ${st.shops.length || '—'}</b><em>当前页有效商品卡片</em></div>
+        <div class="spl-kpi"><span>均价 &amp; 区间</span><b>${st.priced ? `¥${st.avg.toFixed(1)}` : '—'}</b><em>${st.priced ? `¥${st.min.toFixed(0)} ~ ¥${st.max.toFixed(0)}` : '无价格数据'}</em></div>
+        <div class="spl-kpi" style="grid-column:1/-1">
+          <span>头部集中度（Top5 销量占比）</span>
+          <b>${st.cr5 != null ? `${st.cr5}%` : '—'}</b>
+          <em>${st.cr5Hint}</em>
+        </div>
+      </div>
+
+      ${st.bands.length ? `
+      <div class="spl-card">
+        <div class="spl-card-hd"><b>价格带分布</b><span>${st.priced} 个含价商品</span></div>
+        ${st.bands.map((b) => `
+          <div class="spl-dist-row">
+            <span class="spl-dist-l">${esc(b.label)}</span>
+            <span class="spl-dist-track"><span class="spl-dist-fill" style="display:block;width:${Math.max(4, Math.round((b.count / maxBand) * 100))}%"></span></span>
+            <span class="spl-dist-n">${b.count} (${Math.round((b.count / st.priced) * 100)}%)</span>
+          </div>`).join('')}
+      </div>` : ''}
+
+      ${st.topWords.length ? `
+      <div class="spl-card">
+        <div class="spl-card-hd"><b>全市场标题高频卖点词</b><span>点击按词筛选商品</span></div>
+        <div class="spl-words">
+          ${st.topWords.map(([w, c]) => `<span class="spl-word" data-filterword="${esc(w)}">${esc(w)}<em>${c}</em></span>`).join('')}
+        </div>
+      </div>` : ''}
+
+      ${st.shops.length ? `
+      <div class="spl-card">
+        <div class="spl-card-hd"><b>热门店铺分布</b><span>前 ${Math.min(8, st.shops.length)} 家</span></div>
+        ${st.shops.slice(0, 8).map(([name, cnt]) => `
+          <div class="spl-dist-row">
+            <span class="spl-dist-l" title="${esc(name)}">${esc(name)}</span>
+            <span class="spl-dist-track"><span class="spl-dist-fill" style="display:block;width:${Math.max(6, Math.round((cnt / maxShop) * 100))}%"></span></span>
+            <span class="spl-dist-n">${cnt} 款</span>
+          </div>`).join('')}
+      </div>` : ''}
+
+      <button class="spl-btn primary" style="width:100%;height:32px" data-act="report-xlsx">导出市场分析报告（多表 XLSX）</button>`;
     return;
   }
 
-  box.innerHTML = items.map((it, i) => `
-    <div class="spl-row" data-i="${i}">
-      <input type="checkbox" data-ck="${i}" ${state.checked.has(i) ? 'checked' : ''} />
-      <img class="spl-thumb" src="${esc(it.img)}" referrerpolicy="no-referrer" loading="lazy" data-img="${i}" />
+  const vis = visibleIndices();
+  if (!vis.length) {
+    box.innerHTML = `<div class="spl-empty">${
+      state.items.length
+        ? '没有符合筛选条件的商品'
+        : '这个页面暂未扫到商品卡片。<br>滚到有商品的位置后点右上角刷新即可。'
+    }</div>`;
+    return;
+  }
+
+  /* 主图 / 车图对比墙 */
+  if (state.tab === 'wall') {
+    box.innerHTML = `
+      <div class="spl-wall">
+        ${vis.map(({ it, idx }) => `
+          <div class="spl-wcard ${state.checked.has(idx) ? 'on' : ''}" data-wall-i="${idx}" title="${esc(it.title)}">
+            <img src="${esc(it.img)}" referrerpolicy="no-referrer" loading="lazy" alt="" />
+            <span class="spl-wcard-rank">#${idx + 1}</span>
+            <span class="spl-wcard-ck"></span>
+            <div class="spl-wcard-ft">
+              <b>${it.price ? `¥${esc(it.price)}` : '—'}</b>
+              <span>${it.sold ? esc(it.sold) : ''}</span>
+            </div>
+          </div>`).join('')}
+      </div>`;
+    return;
+  }
+
+  /* 商品列表视图 */
+  const hitSet = new Set(findRankMatches());
+  box.innerHTML = vis.map(({ it, idx }) => `
+    <div class="spl-row ${hitSet.has(idx) ? 'hit' : ''}" data-i="${idx}">
+      <input type="checkbox" data-ck="${idx}" ${state.checked.has(idx) ? 'checked' : ''} />
+      <span class="spl-rank-num">${idx + 1}</span>
+      <img class="spl-thumb" src="${esc(it.img)}" referrerpolicy="no-referrer" loading="lazy" data-img="${idx}" />
       <div class="spl-main">
         <div class="spl-name" data-open="${esc(it.url)}" title="${esc(it.title)}">${esc(it.title || '(无标题)')}</div>
         <div class="spl-meta">
           ${it.price ? `<span class="spl-price">¥${esc(it.price)}</span>` : ''}
           ${it.sold ? `<span>已售 ${esc(it.sold)}</span>` : ''}
-          ${it.shop ? `<span>${esc(it.shop)}</span>` : ''}
+          ${it.shop ? `<span class="spl-shop" title="${esc(it.shop)}">${esc(it.shop)}</span>` : ''}
           <span>ID ${esc(it.id)}</span>
         </div>
       </div>
     </div>`).join('');
+  renderRankResult(root);
+}
+
+function updateBar(root) {
+  const n = state.checked.size;
+  const vis = visibleIndices();
+  const btnPool = root.querySelector('[data-act="add-pool"]');
+  const btnCsv = root.querySelector('[data-act="csv"]');
+  const btnXlsx = root.querySelector('[data-act="xlsx"]');
+  const btnImg = root.querySelector('[data-act="img"]');
+  if (btnPool) { btnPool.disabled = !n; btnPool.textContent = n ? `入池(${n})` : '入选品池'; }
+  if (btnCsv) { btnCsv.disabled = !n; btnCsv.textContent = n ? `CSV(${n})` : 'CSV'; }
+  if (btnXlsx) { btnXlsx.disabled = !n; btnXlsx.textContent = n ? `XLSX(${n})` : 'XLSX'; }
+  if (btnImg) { btnImg.disabled = !n; btnImg.textContent = n ? `下主图(${n})` : '下载主图'; }
+  const all = root.querySelector('[data-act="all"]');
+  if (all) all.checked = vis.length > 0 && vis.every(({ idx }) => state.checked.has(idx));
 }
 
 function refresh(root) {
@@ -178,31 +476,19 @@ function refresh(root) {
   state.items = r.items;
   state.checked = new Set();
 
-  const cnt = root.querySelector('.spl-count');
-  if (cnt) {
-    cnt.textContent = r.platform
-      ? `${r.platform.name} · ${r.items.length} 个商品`
-      : '不认识的列表页';
+  const pill = root.querySelector('.spl-pill');
+  if (pill) {
+    pill.textContent = r.platform
+      ? `${r.platform.name} · ${r.items.length}`
+      : `${r.items.length} 条`;
   }
-  renderList(root);
+  renderBody(root);
   updateBar(root);
   syncPill();
 }
 
-function updateBar(root) {
-  const n = state.checked.size;
-  const btnCsv = root.querySelector('[data-act="csv"]');
-  const btnXlsx = root.querySelector('[data-act="xlsx"]');
-  const btnImg = root.querySelector('[data-act="img"]');
-  if (btnCsv) { btnCsv.disabled = !n; btnCsv.textContent = n ? `导出 CSV (${n})` : '导出 CSV'; }
-  if (btnXlsx) { btnXlsx.disabled = !n; btnXlsx.textContent = n ? `导出 xlsx (${n})` : '导出 xlsx'; }
-  if (btnImg) { btnImg.disabled = !n; btnImg.textContent = n ? `下载主图 (${n})` : '下载主图'; }
-  const all = root.querySelector('[data-act="all"]');
-  if (all) all.checked = n > 0 && n === state.items.length;
-}
-
 function csvOf(items) {
-  const head = ['序号', '商品ID', '标题', '价格', '销量', '店铺', '主图', '链接'];
+  const head = ['排名', '商品ID', '标题', '价格', '销量', '店铺', '主图', '链接'];
   const rows = items.map((it, i) => [
     i + 1, it.id, it.title, it.price, it.sold, it.shop, it.img, it.url
   ].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(','));
@@ -211,8 +497,6 @@ function csvOf(items) {
 
 export function mountListPanel(mod) {
   currentMod = mod;
-
-  /* 已经挂过：可能是收起了，直接展开，不要重复插一份 */
   if (document.getElementById(ROOT_ID)) { expand(); return; }
 
   if (!document.getElementById(CSS_ID)) {
@@ -227,26 +511,48 @@ export function mountListPanel(mod) {
   root.className = 'spl-wrap';
   root.innerHTML = `
     <div class="spl-top">
-      <span class="spl-title">${isOrderPage() ? '订单商品' : '商品列表'}</span>
-      <span class="spl-count">扫描中…</span>
+      <span class="spl-logo">${MARK}</span>
+      <span class="spl-title">${isOrderPage() ? '订单商品' : '市场与列表'}</span>
+      <span class="spl-pill">扫描中…</span>
       <span class="spl-sp"></span>
-      <button class="spl-btn" data-act="refresh">刷新</button>
-      <button class="spl-btn" data-act="close">×</button>
+      <button class="spl-op" data-act="refresh" title="重新扫描">${REFRESH}</button>
+      <button class="spl-op" data-act="close" title="收起面板">${COLLAPSE}</button>
+    </div>
+    <div class="spl-tabs">
+      <button class="spl-tab on" data-tab="list">商品列表</button>
+      <button class="spl-tab" data-tab="wall">主图对比墙</button>
+      <button class="spl-tab" data-tab="stats">市场分析</button>
+    </div>
+    <div class="spl-filter">
+      <input class="spl-search" id="spl-q" placeholder="筛选标题 / 店铺 / 商品 ID…" />
+      <select class="spl-sort" id="spl-sort">
+        <option value="default">默认排序</option>
+        <option value="price-asc">价格 ↑</option>
+        <option value="price-desc">价格 ↓</option>
+        <option value="sold-desc">销量 ↓</option>
+      </select>
+    </div>
+    <div class="spl-rankbar">
+      <span style="color:#64748b;white-space:nowrap">查排名</span>
+      <input id="spl-rank" placeholder="输入自家商品ID或店铺名定位当前页排名…" />
+      <span class="spl-rank-res" id="spl-rank-res"></span>
     </div>
     <div class="spl-bar">
       <label><input type="checkbox" data-act="all" /> 全选</label>
-      <button class="spl-btn" data-act="csv" disabled>导出 CSV</button>
-      <button class="spl-btn" data-act="xlsx" disabled>导出 xlsx</button>
+      <button class="spl-btn" data-act="add-pool" disabled>入选品池</button>
+      <button class="spl-btn" data-act="csv" disabled>CSV</button>
+      <button class="spl-btn" data-act="xlsx" disabled>XLSX</button>
       <button class="spl-btn primary" data-act="img" disabled>下载主图</button>
     </div>
-    <div class="spl-list"></div>
-    <div class="spl-foot">只扫当前已渲染的商品；滚动加载更多后点「刷新」。</div>`;
+    <div class="spl-body"></div>
+    <div class="spl-foot">
+      <span>仅扫描当前已渲染商品 · 滚动后点刷新补扫</span>
+      <span>ShopPrism</span>
+    </div>`;
   document.body.appendChild(root);
 
   refresh(root);
 
-  /* 列表页的商品是异步渲染的：面板挂载时（页面刚起 1~2 秒）往往还是空列表。
-     这里补扫几次，扫到就停——不用 MutationObserver，免得在长列表上一直触发。 */
   [1200, 3500, 7000].forEach((ms) => {
     setTimeout(() => {
       if (!document.getElementById(ROOT_ID)) return;
@@ -255,57 +561,163 @@ export function mountListPanel(mod) {
     }, ms);
   });
 
+  root.querySelector('#spl-q').addEventListener('input', (e) => {
+    state.q = e.target.value || '';
+    renderBody(root);
+    updateBar(root);
+  });
+  root.querySelector('#spl-sort').addEventListener('change', (e) => {
+    state.sort = e.target.value || 'default';
+    renderBody(root);
+    updateBar(root);
+  });
+  root.querySelector('#spl-rank').addEventListener('input', (e) => {
+    state.rankQ = e.target.value || '';
+    renderBody(root);
+    const hit = root.querySelector('.spl-row.hit');
+    if (hit) hit.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
   root.addEventListener('click', async (ev) => {
     const t = ev.target;
 
-    if (t.matches('[data-act="close"]')) { collapse(root); return; }
-    if (t.matches('[data-act="refresh"]')) { refresh(root); tip('已重新扫描'); return; }
+    const tabBtn = t.closest('[data-tab]');
+    if (tabBtn) {
+      state.tab = tabBtn.getAttribute('data-tab');
+      root.querySelectorAll('.spl-tab').forEach((b) => b.classList.toggle('on', b === tabBtn));
+      renderBody(root);
+      updateBar(root);
+      return;
+    }
 
-    /* 点标题开新标签 */
-    if (t.matches('[data-open]')) {
-      const url = t.getAttribute('data-open');
+    const filterWord = t.closest('[data-filterword]');
+    if (filterWord) {
+      const w = filterWord.getAttribute('data-filterword') || '';
+      state.q = w;
+      state.tab = 'list';
+      root.querySelector('#spl-q').value = w;
+      root.querySelectorAll('.spl-tab').forEach((b) => b.classList.toggle('on', b.getAttribute('data-tab') === 'list'));
+      renderBody(root);
+      updateBar(root);
+      return;
+    }
+
+    /* 主图对比墙点击选中 */
+    const wcard = t.closest('[data-wall-i]');
+    if (wcard) {
+      const idx = Number(wcard.getAttribute('data-wall-i'));
+      if (state.checked.has(idx)) state.checked.delete(idx); else state.checked.add(idx);
+      wcard.classList.toggle('on', state.checked.has(idx));
+      updateBar(root);
+      return;
+    }
+
+    if (t.closest('[data-act="close"]')) { collapse(root); return; }
+    if (t.closest('[data-act="refresh"]')) { refresh(root); tip(`已重新扫描：${state.items.length} 个商品`); return; }
+
+    const openNode = t.closest('[data-open]');
+    if (openNode) {
+      const url = openNode.getAttribute('data-open');
       if (url) window.open(url, '_blank');
       return;
     }
 
-    /* 点缩略图看大图 */
-    if (t.matches('[data-img]')) {
-      const it = state.items[Number(t.getAttribute('data-img'))];
+    const imgNode = t.closest('[data-img]');
+    if (imgNode) {
+      const it = state.items[Number(imgNode.getAttribute('data-img'))];
       if (it && it.img) window.open(it.img, '_blank');
+      return;
+    }
+
+    if (t.closest('[data-act="report-xlsx"]')) {
+      const st = computeAnalytics(state.items);
+      const sheets = [
+        {
+          name: '商品列表',
+          headers: ['排名', '商品ID', '标题', '价格', '销量', '店铺', '主图', '链接'],
+          rows: state.items.map((it, i) => [i + 1, it.id, it.title, it.price, it.sold, it.shop, it.img, it.url])
+        }
+      ];
+      if (st.bands.length) {
+        sheets.push({
+          name: '价格带分布',
+          headers: ['价格区间', '商品数', '占比'],
+          rows: st.bands.map((b) => [b.label, b.count, `${((b.count / st.priced) * 100).toFixed(1)}%`])
+        });
+      }
+      if (st.topWords.length) {
+        sheets.push({
+          name: '标题高频词',
+          headers: ['高频卖点词', '出现商品数'],
+          rows: st.topWords
+        });
+      }
+      if (st.shops.length) {
+        sheets.push({
+          name: '店铺分布',
+          headers: ['店铺名称', '上榜商品数'],
+          rows: st.shops
+        });
+      }
+      const name = `市场分析_${state.platform ? state.platform.name : '商品'}_${state.items.length}条.xlsx`;
+      try {
+        await downloadMultiSheetXlsx(sheets, name);
+        tip(`已导出 ${sheets.length} 个工作表市场报告`);
+      } catch (e) {
+        tip('导出失败：' + ((e && e.message) || e), 'error');
+      }
       return;
     }
 
     const picked = [...state.checked].map((i) => state.items[i]).filter(Boolean);
 
-    if (t.matches('[data-act="csv"]')) {
+    if (t.closest('[data-act="add-pool"]')) {
+      if (!picked.length) return;
+      let added = 0;
+      for (const it of picked) {
+        const r = await savePoolItem({
+          platform: state.platform ? state.platform.name : '列表页',
+          itemId: it.id,
+          title: it.title,
+          price: it.price,
+          sales: it.sold,
+          shopName: it.shop,
+          image: it.img,
+          url: it.url
+        });
+        if (r && r.added) added += 1;
+      }
+      tip(`已将 ${picked.length} 款商品同步到选品池（新增 ${added} 款）`);
+      return;
+    }
+
+    if (t.closest('[data-act="csv"]')) {
       if (!picked.length) return;
       const name = `${isOrderPage() ? '订单商品' : '商品列表'}_${state.platform ? state.platform.name : '未知'}_${picked.length}条.csv`;
       try {
         await downloadText(csvOf(picked), name, 'text/csv;charset=utf-8');
-        tip(`已导出 ${picked.length} 条`);
+        tip(`已导出 ${picked.length} 条（CSV）`);
       } catch (e) {
         tip('导出失败：' + ((e && e.message) || e), 'error');
       }
       return;
     }
 
-    if (t.matches('[data-act="xlsx"]')) {
+    if (t.closest('[data-act="xlsx"]')) {
       if (!picked.length) return;
       const name = `${isOrderPage() ? '订单商品' : '商品列表'}_${state.platform ? state.platform.name : '未知'}_${picked.length}条.xlsx`;
       try {
-        const head = ['序号', '商品ID', '标题', '价格', '销量', '店铺', '主图', '链接'];
-        const rows = picked.map((it, i) => [
-          i + 1, it.id, it.title, it.price, it.sold, it.shop, it.img, it.url
-        ]);
+        const head = ['排名', '商品ID', '标题', '价格', '销量', '店铺', '主图', '链接'];
+        const rows = picked.map((it, i) => [i + 1, it.id, it.title, it.price, it.sold, it.shop, it.img, it.url]);
         await downloadXlsx(head, rows, name);
-        tip(`已导出 ${picked.length} 条`);
+        tip(`已导出 ${picked.length} 条（XLSX）`);
       } catch (e) {
         tip('导出失败：' + ((e && e.message) || e), 'error');
       }
       return;
     }
 
-    if (t.matches('[data-act="img"]')) {
+    if (t.closest('[data-act="img"]')) {
       const files = picked
         .filter((x) => x.img)
         .map((x) => ({
@@ -314,9 +726,8 @@ export function mountListPanel(mod) {
         }));
       if (!files.length) { tip('所选商品没有主图', 'warning'); return; }
       try {
-        /* downloadFiles 会自己补 .zip，这里不要带扩展名 */
-        await downloadFiles(files, { zipName: `主图_${files.length}张` });
-        tip(`开始下载 ${files.length} 张`);
+        await downloadFiles(files, { zipName: `主图车图_${files.length}张` });
+        tip(`开始打包下载 ${files.length} 张主图`);
       } catch (e) {
         tip('下载失败：' + ((e && e.message) || e), 'error');
       }
@@ -325,14 +736,14 @@ export function mountListPanel(mod) {
 
   root.addEventListener('change', (ev) => {
     const t = ev.target;
-
     if (t.matches('[data-act="all"]')) {
-      state.checked = t.checked ? new Set(state.items.map((_, i) => i)) : new Set();
-      root.querySelectorAll('[data-ck]').forEach((ck) => { ck.checked = t.checked; });
+      const vis = visibleIndices();
+      if (t.checked) vis.forEach(({ idx }) => state.checked.add(idx));
+      else vis.forEach(({ idx }) => state.checked.delete(idx));
+      renderBody(root);
       updateBar(root);
       return;
     }
-
     if (t.matches('[data-ck]')) {
       const i = Number(t.getAttribute('data-ck'));
       if (t.checked) state.checked.add(i); else state.checked.delete(i);

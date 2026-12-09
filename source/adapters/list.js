@@ -33,6 +33,12 @@ const PLATFORMS = [
     name: '淘宝/天猫',
     idRe: /(?:item\.taobao\.com|detail\.tmall\.com|detail\.tmall\.hk|item\.taobao\.hk)\/[^\s"']*?[?&]id=(\d+)/,
     picHost: /alicdn|taobaocdn/i
+  },
+  {
+    key: 'amazon',
+    name: 'Amazon',
+    idRe: /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i,
+    picHost: /media-amazon|ssl-images-amazon/i
   }
 ];
 
@@ -44,6 +50,7 @@ export function listPlatform(host = location.hostname) {
   if (/1688\.com$/i.test(host)) return PLATFORMS[0];
   if (/jd\.com$/i.test(host)) return PLATFORMS[1];
   if (/(taobao|tmall)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host)) return PLATFORMS[2];
+  if (/amazon\.(com|co\.uk|de|fr|es|it|co\.jp|ca|com\.au|com\.mx|sg|in)$/i.test(host)) return PLATFORMS[3];
   return null;
 }
 

@@ -205,6 +205,7 @@
     pdd: () => /[?&](goods_id|goodsId)=\d+/.test(location.href)
       || /\/goods(\/|\.html)|\/goods_detail/.test(location.href),
     xhs: () => /goods/.test(location.href),
+    amazon: () => /\/(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(location.pathname),
     intl: () => true
   };
   const isDetailPage = () => {

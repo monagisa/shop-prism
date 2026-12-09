@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   packZip: true,          // 多个文件打成一个 zip
   naming: 'index',        // index=主图_01 / title=带商品标题
   prefix: '',             // 自定义文件名前缀
+  stitchWidth: 750,       // 详情长图拼接宽度（750 / 790 / 800 / 0=原宽）
   sizeMode: 'origin',     // origin=原图 / custom=指定尺寸
   customW: 750,
   customH: 750,

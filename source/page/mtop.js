@@ -47,8 +47,44 @@
     const price = cvo.priceVO && cvo.priceVO.price ? cvo.priceVO.price : {};
     const delivery = cvo.deliveryVO || {};
     const skuBase = res.skuBase || {};
+    const skuCore = res.skuCore || {};
+    const sku2info = skuCore.sku2info || {};
     const item = res.item || {};
     const pickKeys = (o) => Object.keys(o || {}).slice(0, 40);
+
+    const propValMap = {};
+    (skuBase.props || []).forEach((p) => {
+      (p.values || []).forEach((v) => {
+        propValMap[`${p.pid}:${v.vid}`] = {
+          propName: p.name || '',
+          valName: v.name || '',
+          image: v.image || v.imageUrl || ''
+        };
+      });
+    });
+    const skuDetails = (Array.isArray(skuBase.skus) ? skuBase.skus : []).slice(0, 300).map((s) => {
+      const info = sku2info[String(s.skuId)] || {};
+      const parts = String(s.propPath || '').split(';').filter(Boolean);
+      const specNames = [];
+      let image = '';
+      parts.forEach((pair) => {
+        const hit = propValMap[pair];
+        if (hit) {
+          specNames.push(hit.propName ? `${hit.propName}:${hit.valName}` : hit.valName);
+          if (!image && hit.image) image = hit.image;
+        }
+      });
+      const pObj = info.price || {};
+      const subObj = info.subPrice || {};
+      return {
+        skuId: String(s.skuId || ''),
+        specs: specNames.join(' / '),
+        price: String(pObj.priceText || pObj.priceMoney || '').trim(),
+        promoPrice: String(subObj.priceText || '').trim(),
+        stock: info.quantity != null ? String(info.quantity) : '',
+        imageUrl: image
+      };
+    });
     return {
       item: {
         itemId: item.itemId, title: item.title, spuId: item.spuId,
@@ -81,7 +117,8 @@
       })(),
       sku: {
         propNames: (skuBase.props || []).map((p) => `${p.name}(${(p.values || []).length})`),
-        count: Array.isArray(skuBase.skus) ? skuBase.skus.length : 0
+        count: Array.isArray(skuBase.skus) ? skuBase.skus.length : 0,
+        details: skuDetails
       },
       cvoKeys: pickKeys(cvo),
       resKeys: pickKeys(res)

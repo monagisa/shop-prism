@@ -14,6 +14,7 @@ const BUYER_TOP = [
 /* 其余买家端，折叠 */
 const BUYER_MORE = [
   { name: '小红书', url: 'https://www.xiaohongshu.com' },
+  { name: 'Amazon', url: 'https://www.amazon.com' },
   { name: 'Temu', url: 'https://www.temu.com' },
   { name: 'eBay', url: 'https://www.ebay.com' },
   { name: 'Shopee', url: 'https://shopee.sg' },
@@ -74,6 +75,25 @@ function bindFold(btnId, foldId) {
 }
 bindFold('btnMore', 'foldBuyer');
 bindFold('btnSeller', 'foldSeller');
+
+/* ---------------- 选品池快捷入口与计数 ---------------- */
+const poolBtn = document.getElementById('btnPool');
+if (poolBtn) {
+  poolBtn.addEventListener('click', () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('page/pool.html') });
+    window.close();
+  });
+}
+try {
+  chrome.storage.local.get(['sp_pool_items', 'sp_pool_shops', 'sp_pool_history'], (o) => {
+    const el = document.getElementById('poolStat');
+    if (!el || !o) return;
+    const n1 = Array.isArray(o.sp_pool_items) ? o.sp_pool_items.length : 0;
+    const n2 = Array.isArray(o.sp_pool_shops) ? o.sp_pool_shops.length : 0;
+    const n3 = Array.isArray(o.sp_pool_history) ? o.sp_pool_history.length : 0;
+    el.textContent = `商品库 ${n1} · 重点店铺 ${n2} · 监控历史 ${n3}`;
+  });
+} catch (e) { /* ignore */ }
 
 /* ---------------- 当前页状态 ---------------- */
 let TAB_ID = null;

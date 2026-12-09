@@ -1,123 +1,162 @@
 /* ==========================================================================
-   ShopPrism · 设计令牌 + 按钮体系
-   取自 taste-skill（design-taste-frontend 2.5）的按钮规范：
-   - 一个高度变量（--sp-btn-h / --sp-btn-h-sm），一个圆角变量（--sp-r-btn）
-   - primary = 实心 action 色，hover 往 ink 混 14%（color-mix in oklab）
-   - secondary = 页面底色 + 可见描边，hover 底色往 ink 混 6%、描边加深
-   - 按下 1px 下沉 + 0.985 缩放，键盘聚焦 2px action 外发光圈
-   - 全部过渡走一条 ease-out（.2 .8 .2 1）+ 180ms
-   颜色只在这里定义，其它样式表都读变量，改一处全站生效。
+   ShopPrism · 现代浅色通透设计令牌（Modern Light Airy System）
+   统一覆盖：Popup / 详情面板 / 列表面板 / 商家数据面板 / 评价分析工作台 / 弹窗群
    ========================================================================== */
 :root {
+  /* 表面层级：清透白底 + 柔和冷灰画布 */
   --sp-bg: #ffffff;
-  --sp-surface: #f6f7f9;
-  --sp-surface-2: #eef0f4;
-  --sp-ink: #0f1115;
-  --sp-muted: #6b7280;
-  --sp-line: color-mix(in oklab, var(--sp-ink) 12%, transparent);
-  --sp-line-strong: color-mix(in oklab, var(--sp-ink) 22%, transparent);
+  --sp-canvas: #f8fafc;
+  --sp-surface: #f4f6fa;
+  --sp-surface-2: #eaeef5;
+  --sp-glass: rgba(255, 255, 255, 0.88);
+  --sp-glass-strong: rgba(255, 255, 255, 0.96);
 
-  --sp-accent: #0551fd;
-  --sp-action: #0551fd;
+  /* 文字层级：高对比石墨墨色 + 柔和中性灰 */
+  --sp-ink: #0f172a;
+  --sp-ink-2: #334155;
+  --sp-muted: #64748b;
+  --sp-subtle: #94a3b8;
+
+  /* 线条：克制发丝描边 */
+  --sp-line: rgba(15, 23, 42, 0.08);
+  --sp-line-strong: rgba(15, 23, 42, 0.15);
+
+  /* 品牌强调色：克制钴蓝（不再用刺眼电光蓝） */
+  --sp-accent: #2563eb;
+  --sp-accent-hover: #1d4ed8;
+  --sp-accent-soft: #eff6ff;
+  --sp-accent-ring: rgba(37, 99, 235, 0.16);
+  --sp-action: #2563eb;
   --sp-action-ink: #ffffff;
-  --sp-danger: #e5484d;
-  --sp-good: #16a34a;
-  --sp-mid: #f5a524;
-  --sp-bad: #ef4444;
 
-  --sp-r-sm: 6px;
+  /* 语义色 */
+  --sp-good: #10b981;
+  --sp-good-soft: #ecfdf5;
+  --sp-mid: #f59e0b;
+  --sp-mid-soft: #fffbeb;
+  --sp-bad: #ef4444;
+  --sp-bad-soft: #fef2f2;
+  --sp-danger: #e11d48;
+
+  /* 圆角与尺寸 */
+  --sp-r-xs: 5px;
+  --sp-r-sm: 7px;
   --sp-r-btn: 8px;
-  --sp-r-lg: 12px;
+  --sp-r-md: 10px;
+  --sp-r-lg: 14px;
+  --sp-r-xl: 16px;
 
   --sp-btn-h: 32px;
   --sp-btn-h-sm: 28px;
 
+  /* 动效 */
   --sp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --sp-dur: 180ms;
+  --sp-dur: 170ms;
 
-  --sp-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px -4px rgb(0 0 0 / 0.12);
-  --sp-shadow-lg: 0 0 0 1px var(--sp-line), 0 2px 4px rgb(0 0 0 / 0.06),
-    0 12px 32px -12px rgb(0 0 0 / 0.28);
+  /* 轻盈通透阴影 */
+  --sp-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --sp-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 10px 26px -10px rgba(15, 23, 42, 0.12);
+  --sp-shadow-lg: 0 0 0 1px rgba(15, 23, 42, 0.06), 0 8px 20px -4px rgba(15, 23, 42, 0.08),
+    0 24px 48px -12px rgba(15, 23, 42, 0.18);
 
-  --sp-font: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, Arial, sans-serif;
-  --sp-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* 排版 */
+  --sp-font: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --sp-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* ---------------------------------------------------------------- 按钮 */
+/* ---------------------------------------------------------------- 按钮体系 */
 .sp-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: var(--sp-btn-h);
-  padding: 0 14px;
+  padding: 0 13px;
   border: 1px solid transparent;
   border-radius: var(--sp-r-btn);
-  font: 500 13px/1 var(--sp-font);
+  font: 500 12.5px/1 var(--sp-font);
   letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
   color: var(--sp-ink);
   background: transparent;
+  text-decoration: none;
   transition: background-color var(--sp-dur) var(--sp-ease),
-    color var(--sp-dur) var(--sp-ease), border-color var(--sp-dur) var(--sp-ease),
-    box-shadow var(--sp-dur) var(--sp-ease), transform var(--sp-dur) var(--sp-ease);
+    color var(--sp-dur) var(--sp-ease),
+    border-color var(--sp-dur) var(--sp-ease),
+    box-shadow var(--sp-dur) var(--sp-ease),
+    transform var(--sp-dur) var(--sp-ease);
 }
 
-.sp-btn:active {
-  transform: translateY(1px) scale(0.985);
+.sp-btn:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.985);
 }
 
 .sp-btn:focus-visible {
-  outline: 2px solid var(--sp-action);
+  outline: 2px solid var(--sp-accent);
   outline-offset: 2px;
 }
 
 .sp-btn:disabled,
 .sp-btn[aria-disabled="true"] {
   opacity: 0.45;
-  cursor: default;
+  cursor: not-allowed;
   pointer-events: none;
   box-shadow: none;
 }
 
 .sp-btn--primary {
-  background: var(--sp-action);
-  color: var(--sp-action-ink);
+  background: var(--sp-ink);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
 }
 
-.sp-btn--primary:hover {
-  background: color-mix(in oklab, var(--sp-action) 86%, var(--sp-ink));
+.sp-btn--primary:hover:not(:disabled) {
+  background: #1e293b;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+
+.sp-btn--accent {
+  background: var(--sp-accent);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.18);
+}
+
+.sp-btn--accent:hover:not(:disabled) {
+  background: var(--sp-accent-hover);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.24);
 }
 
 .sp-btn--secondary {
   background: var(--sp-bg);
   color: var(--sp-ink);
   border-color: var(--sp-line-strong);
+  box-shadow: var(--sp-shadow-xs);
 }
 
-.sp-btn--secondary:hover {
-  background: color-mix(in oklab, var(--sp-bg) 94%, var(--sp-ink));
-  border-color: color-mix(in oklab, var(--sp-ink) 35%, transparent);
+.sp-btn--secondary:hover:not(:disabled) {
+  background: var(--sp-canvas);
+  border-color: rgba(15, 23, 42, 0.24);
 }
 
 .sp-btn--ghost {
   color: var(--sp-muted);
 }
 
-.sp-btn--ghost:hover {
-  background: color-mix(in oklab, var(--sp-ink) 6%, transparent);
+.sp-btn--ghost:hover:not(:disabled) {
+  background: var(--sp-surface);
   color: var(--sp-ink);
 }
 
 .sp-btn--danger {
   color: var(--sp-danger);
-  border-color: color-mix(in oklab, var(--sp-danger) 38%, transparent);
+  background: var(--sp-bg);
+  border-color: rgba(225, 29, 72, 0.28);
 }
 
-.sp-btn--danger:hover {
-  background: color-mix(in oklab, var(--sp-danger) 10%, transparent);
-  border-color: color-mix(in oklab, var(--sp-danger) 55%, transparent);
+.sp-btn--danger:hover:not(:disabled) {
+  background: var(--sp-bad-soft);
+  border-color: rgba(225, 29, 72, 0.45);
 }
 
 .sp-btn--sm {
@@ -132,20 +171,22 @@
   gap: 2px;
   padding: 2px;
   border-radius: var(--sp-r-btn);
-  background: color-mix(in oklab, var(--sp-ink) 6%, var(--sp-bg));
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-line);
 }
 
 .sp-seg > button {
   height: 24px;
   padding: 0 10px;
   border: 0;
-  border-radius: calc(var(--sp-r-btn) - 3px);
+  border-radius: calc(var(--sp-r-btn) - 2px);
   background: transparent;
   color: var(--sp-muted);
   font: 500 12px/1 var(--sp-font);
   cursor: pointer;
   transition: background-color var(--sp-dur) var(--sp-ease),
-    color var(--sp-dur) var(--sp-ease), box-shadow var(--sp-dur) var(--sp-ease);
+    color var(--sp-dur) var(--sp-ease),
+    box-shadow var(--sp-dur) var(--sp-ease);
 }
 
 .sp-seg > button:hover {
@@ -155,7 +196,7 @@
 .sp-seg > button.on {
   background: var(--sp-bg);
   color: var(--sp-ink);
-  box-shadow: var(--sp-shadow);
+  box-shadow: var(--sp-shadow-xs);
 }
 
 /* ---------------------------------------------------------------- 输入 */
@@ -175,8 +216,8 @@
 .sp-input:focus,
 .sp-select:focus {
   outline: none;
-  border-color: var(--sp-action);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sp-action) 16%, transparent);
+  border-color: var(--sp-accent);
+  box-shadow: 0 0 0 3px var(--sp-accent-ring);
 }
 
 /* ---------------------------------------------------------------- 角标 */
@@ -187,7 +228,7 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--sp-action);
+  background: var(--sp-accent);
   color: #fff;
   font: 600 10px/16px var(--sp-font);
 }
@@ -219,8 +260,8 @@
 
 .sp-check.on > i,
 .sp-check.on > .dlf-box {
-  background: var(--sp-action);
-  border-color: var(--sp-action);
+  background: var(--sp-accent);
+  border-color: var(--sp-accent);
 }
 
 .sp-check.on > i::after,
@@ -241,7 +282,7 @@
   width: 34px;
   height: 20px;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--sp-ink) 18%, transparent);
+  background: rgba(15, 23, 42, 0.16);
   position: relative;
   cursor: pointer;
   transition: background-color var(--sp-dur) var(--sp-ease);
@@ -256,12 +297,12 @@
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
   transition: left var(--sp-dur) var(--sp-ease);
 }
 
 .sp-switch.on {
-  background: var(--sp-action);
+  background: var(--sp-accent);
 }
 
 .sp-switch.on > i {

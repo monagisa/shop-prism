@@ -147,6 +147,103 @@ async function apiVideo() {
   return uniq(out);
 }
 
+/** 商品业务接口：pc_detailpage_wareBusiness（拿 SKU 规格矩阵 / 店铺 / 价格 / 库存） */
+async function apiWareBusiness() {
+  const skuId = skuIdOf();
+  if (!skuId) return null;
+  const referer = `https://item.jd.com/${skuId}.html`;
+  const body = { skuId, cat: '', area: '', shopId: '', venderId: '', paramJson: '{}', num: 1 };
+  const sign = {
+    appid: 'pc-item-soa',
+    functionId: 'pc_detailpage_wareBusiness',
+    client: 'pc',
+    clientVersion: '1.0.0',
+    t: Date.now(),
+    body: JSON.stringify(body)
+  };
+  const { h5st, eidToken } = await jdSign(sign);
+  const data = await jdFetch('https://api.m.jd.com/api', {
+    ...sign, h5st, 'x-api-eid-token': eidToken, loginType: 3
+  }, referer);
+  if (!data || typeof data !== 'object') return null;
+
+  const shopInfo = (data.shopInfo && data.shopInfo.shop) || data.shop || {};
+  const priceInfo = data.price || {};
+  const stockInfo = data.stockInfo || {};
+  const colorSize = (data.skuColorSize && data.skuColorSize.colorSize) || [];
+  const skuDetails = Array.isArray(colorSize) ? colorSize.slice(0, 200).map((s) => {
+    const specs = Object.entries(s)
+      .filter(([k]) => !/^(skuId|imagePath|imgUrl)$/i.test(k))
+      .map(([, v]) => String(v || '').trim())
+      .filter(Boolean)
+      .join(' / ');
+    return {
+      skuId: String(s.skuId || ''),
+      specs: specs || String(s.skuId || ''),
+      price: String(s.skuId) === String(skuId) ? String(priceInfo.p || '') : '',
+      promoPrice: String(s.skuId) === String(skuId) ? String(priceInfo.tpp || priceInfo.op || '') : '',
+      stock: String(s.skuId) === String(skuId) ? String(stockInfo.stockDesc || '') : '',
+      imageUrl: s.imagePath ? jdPic(`https://img14.360buyimg.com/n1/${s.imagePath}`) : ''
+    };
+  }) : [];
+
+  return {
+    venderId: String(shopInfo.venderId || data.venderId || ''),
+    shopId: String(shopInfo.shopId || data.shopId || ''),
+    shopName: String(shopInfo.name || ''),
+    shopIcon: shopInfo.logo ? jdPic(shopInfo.logo) : '',
+    shopUrl: shopInfo.url ? (shopInfo.url.startsWith('//') ? 'https:' + shopInfo.url : shopInfo.url) : '',
+    isSelf: Boolean(shopInfo.isSelf || data.isSelf || /自营/.test(shopInfo.name || '')),
+    overallScore: shopInfo.scoreRankRateGrade || shopInfo.brief || '',
+    price: String(priceInfo.p || ''),
+    skuDetails
+  };
+}
+
+/** 京东店铺档案：BatchGetShopInfoByVenderId */
+async function apiShopProfile(venderId, shopId, fallbackName) {
+  if (!venderId && !shopId) return null;
+  const referer = location.href;
+  let card = {
+    platform: '京东',
+    shopName: fallbackName || '',
+    shopUrl: shopId ? `https://mall.jd.com/index-${shopId}.html` : '',
+    sellerType: 'JD',
+    creditLevel: '',
+    overallScore: '',
+    evaluates: [],
+    labels: []
+  };
+
+  if (venderId) {
+    try {
+      const d = await jdFetch('https://api.m.jd.com/mshop/BatchGetShopInfoByVenderId', {
+        callback: 'spshop',
+        venderIds: venderId
+      }, referer);
+      const item = (d && Array.isArray(d.data) && d.data[0]) || (d && d.shopInfo) || null;
+      const si = (item && item.shopInfo) || item;
+      if (si) {
+        if (si.shopName) card.shopName = si.shopName;
+        if (si.logoUrl) card.shopIcon = jdPic(si.logoUrl);
+        if (si.shopId) card.shopUrl = `https://mall.jd.com/index-${si.shopId}.html`;
+        if (si.shopScore != null) card.overallScore = String(si.shopScore);
+        if (si.followCount) card.labels.push({ contentDesc: `关注 ${si.followCount}` });
+        if (si.venderType === 0 || /自营/.test(card.shopName)) {
+          card.sellerType = 'JD_SELF';
+          card.labels.push({ contentDesc: '京东自营' });
+        }
+        const evals = [];
+        if (si.wareScore) evals.push({ title: '商品评价', score: String(si.wareScore) });
+        if (si.expressScore) evals.push({ title: '物流履约', score: String(si.expressScore) });
+        if (si.serviceScore) evals.push({ title: '售后服务', score: String(si.serviceScore) });
+        if (evals.length) card.evaluates = evals;
+      }
+    } catch (e) { /* 静默 */ }
+  }
+  return card;
+}
+
 const base = makeAdapter({
   key: 'jd',
   label: '京东',
@@ -272,7 +369,7 @@ function collectExtra(r) {
 
 /* 接口结果缓存：extract 永远先返回 DOM，接口回来了再触发面板刷新，
    避免面板卡在「正在解析当前页面…」等签名（签名最慢要十几秒）。 */
-const cache = { desc: null, video: null };
+const cache = { desc: null, video: null, ware: null, storeCard: null };
 let apiTask = null;
 
 function kickApi(retry = 0) {
@@ -291,6 +388,17 @@ function kickApi(retry = 0) {
     try {
       const v = await apiVideo();
       if (v.length) { cache.video = v; changed = true; }
+    } catch (e) { /* 静默 */ }
+    try {
+      const wb = await apiWareBusiness();
+      if (wb) {
+        cache.ware = wb;
+        changed = true;
+        if (wb.venderId || wb.shopId) {
+          const sc = await apiShopProfile(wb.venderId, wb.shopId, wb.shopName);
+          if (sc) cache.storeCard = sc;
+        }
+      }
     } catch (e) { /* 静默 */ }
     if (changed) {
       try { window.dispatchEvent(new CustomEvent('dts-desc-ready')); } catch (e) {}
@@ -324,6 +432,40 @@ base.extract = async function () {
   }
 
   const extra = collectExtra(r);
+  if (cache.ware) {
+    if (cache.ware.shopId && !extra.shopId) extra.shopId = cache.ware.shopId;
+    if (cache.ware.shopUrl) extra.shopUrl = cache.ware.shopUrl;
+    if (cache.ware.skuDetails && cache.ware.skuDetails.length) {
+      extra.skuDetails = cache.ware.skuDetails;
+      extra.skuCount = cache.ware.skuDetails.length;
+    }
+    if (cache.ware.price && !r.price) r.price = cache.ware.price;
+    if (cache.ware.shopName && !r.shopName) r.shopName = cache.ware.shopName;
+  }
+  if (!extra.shopUrl && extra.shopId) extra.shopUrl = `https://mall.jd.com/index-${extra.shopId}.html`;
+  if (cache.storeCard) {
+    extra.storeCard = cache.storeCard;
+  } else if (r.shopName || extra.shopId) {
+    extra.storeCard = {
+      platform: '京东',
+      shopName: r.shopName || '',
+      shopUrl: extra.shopUrl || '',
+      sellerType: /自营/.test(r.shopName || '') ? 'JD_SELF' : 'JD',
+      evaluates: [],
+      labels: /自营/.test(r.shopName || '') ? [{ contentDesc: '京东自营' }] : []
+    };
+  }
+  /* DOM SKU 兜底矩阵 */
+  if (!extra.skuDetails || !extra.skuDetails.length) {
+    extra.skuDetails = (r.skus || []).map((s, idx) => ({
+      skuId: idx === 0 ? (r.itemId || '') : '',
+      specs: s.name || `规格 ${idx + 1}`,
+      price: r.price || '',
+      promoPrice: '',
+      stock: '',
+      imageUrl: s.url || ''
+    }));
+  }
   r.extra = Object.assign({}, extra, r.extra || {});
   return r;
 };

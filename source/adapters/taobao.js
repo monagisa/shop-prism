@@ -74,6 +74,16 @@ async function collectExtra(itemId) {
     };
     out.skuCount = sku.count || 0;
     out.skuProps = (sku.propNames || []).join(' / ');
+    out.skuDetails = Array.isArray(sku.details)
+      ? sku.details.map((d) => ({
+          skuId: d.skuId || '',
+          specs: d.specs || '',
+          price: d.price || '',
+          promoPrice: d.promoPrice || '',
+          stock: d.stock || '',
+          imageUrl: d.imageUrl ? tbPic(d.imageUrl) : ''
+        }))
+      : [];
     out.deliverFrom = del.deliveryFromAddr || '';
     out.freight = del.freight || '';
     const pr = pd.price || {};

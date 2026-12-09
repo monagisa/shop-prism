@@ -2,8 +2,11 @@
  * ui/panel.js —— 商品详情面板（#dts_item）
  * 布局：右侧固定、可折叠、可拖动；商品信息 + 图片勾选 + 一键打包 + 下载任务弹窗 + 设置。
  */
-import { toast, addPreZero, safeName } from '../core/util.js';
+import { toast, addPreZero, safeName, callBackground } from '../core/util.js';
 import { downloadFiles, downloadText } from '../core/downloader.js';
+import { downloadMultiSheetXlsx } from '../core/xlsx.js';
+import { stitchDetailImages } from '../core/stitch.js';
+import { savePoolItem, isInPool, saveWatchShop, isShopWatched, recordVisit } from '../core/pool.js';
 import { openTaskModal } from './modal.js';
 import { openPreview } from './preview.js';
 
@@ -43,16 +46,25 @@ const GROUPS = [
 /* 品牌图标：棱镜 + 分光（与 icons/ 同源，内联 SVG 才能在页面里任意缩放） */
 const MARK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4 4 18.8h16L12 4.4Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M1.4 11.7h4.9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M14.9 9.7 22.5 5.6" stroke="#ffdf8a" stroke-width="1.7" stroke-linecap="round"/><path d="M16.2 11.9h6.3" stroke="#9bf0be" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 14.1 22.5 18.2" stroke="#ffb3b3" stroke-width="1.7" stroke-linecap="round"/></svg>`;
 
-/* 工具箱：对齐原版详情页的三行工具条（商品 / 店铺 / 下载）。
- * 能纯前端做的直接跑；依赖服务端的（店铺档案、榜单、车图库、AI 系列）
- * 标成 off 状态并在 tooltip 里写明原因，不装作能用。 */
+/* 工具箱：全部为纯前端可用能力，不保留不可用的灰掉占位按钮 */
 const TOOLS = [
   {
     name: '商品',
     items: [
-      { k: 'split-title', label: '标题拆词' },
-      { k: 'export', label: '商品数据' },
-      { k: 'hide-item', label: '解除商品隐藏', need: '需服务端接口，纯前端拿不到' }
+      { k: 'sku-table', label: 'SKU明细' },
+      { k: 'stitch-desc', label: '详情长图' },
+      { k: 'title-opt', label: '标题优化' },
+      { k: 'sourcing', label: '全网找货' },
+      { k: 'profit-calc', label: '利润测算' },
+      { k: 'mobile-detail', label: '手机端' }
+    ]
+  },
+  {
+    name: '选品',
+    items: [
+      { k: 'save-pool', label: '收藏入池' },
+      { k: 'watch-shop', label: '关注店铺' },
+      { k: 'open-pool', label: '打开选品池' }
     ]
   },
   {
@@ -60,16 +72,15 @@ const TOOLS = [
     items: [
       { k: 'open-shop', label: '店铺首页' },
       { k: 'shop-profile', label: '店铺档案' },
-      { k: 'shop-rank', label: '店铺榜单' },
-      { k: 'shop-new', label: '店铺上新', need: '需服务端数据，本版未接入' }
+      { k: 'shop-rank', label: '店铺榜单' }
     ]
   },
   {
-    name: '分析',
+    name: '评价',
     items: [
       { k: 'rate-analysis', label: '评价分析' },
-      { k: 'shop-analysis', label: '市场分析', need: '需服务端数据，本版未接入' },
-      { k: 'rank-query', label: '排名查询', need: '需服务端数据，本版未接入' }
+      { k: 'dl-buyer', label: '买家秀' },
+      { k: 'qa-extract', label: '问大家' }
     ]
   }
 ];
@@ -89,7 +100,10 @@ export async function mountPanel(adapter) {
     loading: false,
     busy: false,
     checked: {},          // { pic: Set, vid: Set, sku: Set, desc: Set }
-    itemId: ''
+    itemId: '',
+    inPool: false,
+    shopWatched: false,
+    visitDiff: null
   };
 
   /* ---------- 面板骨架 ---------- */
@@ -102,6 +116,7 @@ export async function mountPanel(adapter) {
         <div class="brand">
           <span class="logo">${MARK}</span>
           <span class="name">ShopPrism</span>
+          <span class="plat-pill" id="dts-plat-pill"></span>
         </div>
         <div class="ops">
           <span class="op act-refresh" title="重新采集"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.1 8a5.1 5.1 0 1 1-1.55-3.63" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M13.3 2.7v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -249,6 +264,101 @@ export async function mountPanel(adapter) {
 
     switch (k) {
 
+      case 'sku-table': {
+        const { openSkuTableModal } = await import('./skutable.js');
+        openSkuTableModal({ data: d, toast });
+        return;
+      }
+
+      case 'stitch-desc': {
+        if (state.busy) return;
+        await ensureDescLoaded();
+        const imgs = (state.data && state.data.descImages) || [];
+        if (!imgs.length) { toast('当前页暂无可拼接的详情图', 'warning', 1800); return; }
+        state.busy = true;
+        render();
+        toast(`正在抓取 ${imgs.length} 张详情图并拼接长图…`, 'info', 2600);
+        try {
+          const w = Number(settings.stitchWidth || 750);
+          const res = await stitchDetailImages(imgs, {
+            width: w,
+            baseName: zipBaseName('详情长图'),
+            onProgress: (p) => {
+              if (p.phase === 'render') toast(`正在合成第 ${p.done}/${p.total} 段长图…`, 'info', 1400);
+            }
+          });
+          if (res.success) {
+            toast(`长图已保存（${res.images} 张拼为 ${res.slices} 段，宽 ${res.width}px）`, 'success', 2800);
+          } else {
+            toast(res.error || '长图拼接失败', 'error', 2400);
+          }
+        } catch (e) {
+          toast('长图拼接失败：' + ((e && e.message) || e), 'error', 2400);
+        } finally {
+          state.busy = false;
+          render();
+        }
+        return;
+      }
+
+      case 'title-opt': {
+        const { openTitleOptModal } = await import('./titleopt.js');
+        openTitleOptModal({ data: d, toast });
+        return;
+      }
+
+      case 'sourcing': {
+        const { openSourcingModal } = await import('./sourcing.js');
+        openSourcingModal({ data: d, toast });
+        return;
+      }
+
+      case 'save-pool': {
+        const res = await savePoolItem(d);
+        state.inPool = true;
+        render();
+        toast(res.added ? `已加入选品池（共 ${res.total} 款）` : '已更新选品池中的该商品数据', 'success', 1800);
+        return;
+      }
+
+      case 'watch-shop': {
+        if (!d.shopName && !ex.shopUrl) { toast('当前页未获取到店铺信息', 'warning', 1600); return; }
+        const card = ex.storeCard || {};
+        const res = await saveWatchShop({
+          platform: d.platform || '',
+          shopName: card.shopName || d.shopName || '',
+          shopId: ex.shopId || '',
+          shopUrl: card.shopUrl || ex.shopUrl || '',
+          overallScore: card.overallScore || card.starNum || ''
+        });
+        state.shopWatched = true;
+        render();
+        toast(res.added ? `已关注店铺（共 ${res.total} 家）` : '已更新该店铺关注信息', 'success', 1800);
+        return;
+      }
+
+      case 'open-pool': {
+        const url = chrome.runtime.getURL('page/pool.html');
+        try {
+          await callBackground('CreateTab', { url, active: true }, 6000);
+        } catch (e) {
+          window.open(url, '_blank');
+        }
+        return;
+      }
+
+      case 'profit-calc': {
+        const { openProfitModal } = await import('./profit.js');
+        openProfitModal({ data: d, toast });
+        return;
+      }
+
+      case 'qa-extract': {
+        const { openQAModal } = await import('./qa.js');
+        openQAModal({ adapter, data: d, toast });
+        return;
+      }
+
       case 'split-title': {
         const words = splitTitle(d.title);
         if (!words.length) { toast('标题为空', 'warning', 1400); return; }
@@ -264,6 +374,7 @@ export async function mountPanel(adapter) {
         const card = ex.storeCard || {};
         openShopCard({
           shop: Object.assign({}, card, {
+            platform: card.platform || d.platform || '',
             shopName: card.shopName || d.shopName || '',
             shopUrl: card.shopUrl || ex.shopUrl || ''
           })
@@ -274,7 +385,11 @@ export async function mountPanel(adapter) {
         const { openShopRank } = await import('./shoprank.js');
         const card2 = ex.storeCard || {};
         openShopRank({
-          shop: { shopName: card2.shopName || d.shopName || '', shopUrl: card2.shopUrl || ex.shopUrl || '' },
+          shop: {
+            shopName: card2.shopName || d.shopName || '',
+            shopUrl: card2.shopUrl || ex.shopUrl || '',
+            shopId: ex.shopId || ''
+          },
           adapter,
           toast
         });
@@ -351,6 +466,13 @@ export async function mountPanel(adapter) {
     if (!d) return renderSkeleton();
     ensureChecked();
 
+    const platPill = root.querySelector('#dts-plat-pill');
+    if (platPill) {
+      const pName = d.platform || (adapter && adapter.label) || '';
+      platPill.textContent = pName;
+      platPill.style.display = pName ? '' : 'none';
+    }
+
     const ex = d.extra || {};
     const num = (s) => {
       const m = String(s || '').replace(/,/g, '').match(/[\d.]+/);
@@ -364,24 +486,36 @@ export async function mountPanel(adapter) {
     const gmv = priceN && soldN ? Math.round(priceN * soldN) : 0;
     const gmvText = gmv >= 10000 ? `${(gmv / 10000).toFixed(1).replace(/\.0$/, '')} 万` : gmv ? String(gmv) : '';
 
+    /* 顶部核心指标条：只展示有实质意义的核心 KPI（价格 / 销量 / 评价 / 好评率） */
+    const priceDisplay = d.price ? (/[¥￥$€£]/.test(String(d.price)) ? String(d.price) : `¥${d.price}`) : '';
+    const soldDisplay = withUnit(ex.sold || d.sales, '件');
+    const rateDisplay = ex.rateCount || ex.rate || '';
+    const favRateDisplay = ex.favRate || ex.goodRate || '';
+    const kpis = [
+      { k: '价格', v: priceDisplay, accent: true },
+      { k: '销量', v: soldDisplay },
+      { k: '评价', v: rateDisplay, open: 'rates' },
+      { k: '好评率', v: favRateDisplay }
+    ].filter((x) => x.v && x.v !== '—');
+
     /* 只有这三个字段需要「点一下复制」 */
     const COPYABLE = new Set(['宝贝ID', '店铺ID', '店铺']);
-    const info = [
+    const rawInfo = [
       ['店铺', d.shopName, 0],
-      ['已售', withUnit(ex.sold || d.sales, '件'), 0],
-      ['SKU数', ex.skuCount || '', 0],
+      ['SKU数', ex.skuCount || (d.skus && d.skus.length) || '', 0, 'sku-table'],
       ['销售额约', gmvText, 0],
-      ['评价', ex.rateCount || ex.rate, 0, 'rates'],
-      ['好评率', ex.favRate || ex.goodRate, 0],
       ['收藏人数', withUnit(ex.collect || ex.favCount, '人'), 0],
-      ['月收货人数', withUnit(ex.monthSold || ex.monthlySold, '人'), 0],
-      ['问大家人数', withUnit(ex.askCnt || ex.askCount, '个'), 0],
-      ['付款人数', withUnit(ex.payCnt || ex.payCount || ex.sold || d.sales, '人'), 1],
+      ['月收货', withUnit(ex.monthSold || ex.monthlySold, '人'), 0],
+      ['问大家', withUnit(ex.askCnt || ex.askCount, '个'), 0, 'qa'],
       ['宝贝ID', d.itemId, 1],
       ['店铺ID', ex.shopId, 1],
       ['规格', ex.skuProps, 1],
       ['发货地', [ex.deliverFrom, ex.freight].filter(Boolean).join(' · '), 1]
-    ].map((r) => [r[0], r[1] == null || r[1] === '' ? '—' : r[1], r[2], r[3]]);
+    ];
+    /* 隐藏空字段，避免大片「—」拉高面板；若实在全空才保底留一行 */
+    const info = rawInfo
+      .filter((r) => r[1] != null && String(r[1]).trim() !== '' && String(r[1]).trim() !== '—')
+      .map((r) => [r[0], String(r[1]).trim(), r[2], r[3]]);
 
     const counts = {};
     GROUPS.forEach((g) => { counts[g.key] = groupList(g.key).length; });
@@ -398,6 +532,20 @@ export async function mountPanel(adapter) {
         </div>
         <div class="sec-bd ${state.sections.info ? '' : 'hidden'}">
           <div class="info-title" title="${esc(d.title)}">${esc(d.title || '未获取到标题')}</div>
+          ${kpis.length ? `
+            <div class="kpi-strip" style="grid-template-columns:repeat(${Math.min(4, kpis.length)}, 1fr)">
+              ${kpis.map((kp) => `
+                <div class="kpi-box ${kp.open ? 'clickable' : ''}" ${kp.open ? `data-open="${kp.open}" title="点击查看评价分析"` : ''}>
+                  <span class="kpi-k">${kp.k}${kp.open ? ' ›' : ''}</span>
+                  <b class="kpi-v ${kp.accent ? 'is-price' : ''}" title="${esc(kp.v)}">${esc(kp.v)}</b>
+                </div>`).join('')}
+            </div>` : ''}
+          ${state.visitDiff && state.visitDiff.changed ? `
+            <div class="visit-diff" data-tool="open-pool" title="点击打开选品池查看历史快照">
+              <span class="vd-dot"></span>
+              <span>较上次：${esc(state.visitDiff.summary.join(' · '))}</span>
+            </div>` : ''}
+          ${info.length ? `
           <div class="info-grid">
             ${info.map(([k, v, wide, open]) => {
               const canCopy = COPYABLE.has(k);
@@ -409,7 +557,7 @@ export async function mountPanel(adapter) {
                 ${canCopy ? '<span class="ig-copy">复制</span>' : ''}
               </div>`;
             }).join('')}
-          </div>
+          </div>` : ''}
         </div>
       </div>
 
@@ -424,7 +572,15 @@ export async function mountPanel(adapter) {
             <div class="tool-row">
               <span class="tool-tag">${g.name}</span>
               <div class="tool-items">
-                ${g.items.map((it) => `<span class="tool ${it.need ? 'off' : ''}" data-tool="${it.k}" title="${esc(it.need || it.label)}">${it.label}</span>`).join('')}
+                ${g.items.map((it) => {
+                  const isOn = (it.k === 'save-pool' && state.inPool) || (it.k === 'watch-shop' && state.shopWatched);
+                  const lbl = it.k === 'save-pool' && state.inPool
+                    ? '已入池 ✓'
+                    : it.k === 'watch-shop' && state.shopWatched
+                      ? '已关注 ✓'
+                      : it.label;
+                  return `<span class="tool ${isOn ? 'is-on' : ''}" data-tool="${it.k}" title="${esc(it.label)}">${lbl}</span>`;
+                }).join('')}
               </div>
             </div>`).join('')}
         </div>
@@ -432,7 +588,7 @@ export async function mountPanel(adapter) {
 
       <div class="sec" data-sec="media">
         <div class="sec-hd">
-          <span class="title">图片下载</span>
+          <span class="title">素材下载</span>
           <span class="spacer"></span>
           <span class="mini-act act-check-all">全选</span>
           <span class="mini-act act-check-none">清空</span>
@@ -449,32 +605,37 @@ export async function mountPanel(adapter) {
 
           <div class="sel-bar">
             <span class="sel-info">已选 <b>${selCount}</b> / ${activeList.length}</span>
+            <span class="sel-tip">悬停点放大镜可预览大图</span>
           </div>
 
           ${activeList.length ? `
             <div class="grid">
               ${activeList.slice(0, 40).map((u, i) => `
                 <div class="cell ${(state.checked[state.active] || new Set()).has(i) ? 'on' : ''}" data-i="${i}" data-url="${esc(u)}">
-                  <img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" />
+                  ${state.active === 'vid'
+                    ? `<video src="${esc(u)}" muted preload="metadata"></video>`
+                    : `<img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" />`}
                   <span class="seq">${i + 1}</span>
+                  ${state.active !== 'vid' ? `<span class="cell-zoom" data-preview="${i}" title="查看大图"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>` : ''}
+                  <span class="cell-ck" aria-hidden="true"></span>
                 </div>`).join('')}
             </div>
-            ${activeList.length > 40 ? `<div class="footer-note">仅显示前 40 张，共 ${activeList.length} 张（下载会包含全部）</div>` : ''}
-          ` : `<div class="empty">该类目暂无图片</div>`}
+            ${activeList.length > 40 ? `<div class="footer-note">仅显示前 40 张，共 ${activeList.length} 张（下载包含全部）</div>` : ''}
+          ` : `<div class="empty">该类目暂无素材</div>`}
 
           <div class="btn-row">
             <button class="btn primary" data-act="download-main" ${state.busy || !counts.pic ? 'disabled' : ''}>一键下载主图</button>
             <button class="btn" data-act="download-sel" ${state.busy || !selCount ? 'disabled' : ''}>下载所选(${selCount})</button>
           </div>
           <div class="btn-row">
-            <button class="btn" data-act="download-all" ${state.busy ? 'disabled' : ''}>下载全部</button>
-            <button class="btn" data-act="export" ${state.busy ? 'disabled' : ''}>导出信息</button>
+            <button class="btn" data-act="download-all" ${state.busy ? 'disabled' : ''}>打包全部</button>
+            <button class="btn" data-act="export" ${state.busy ? 'disabled' : ''}>导出 XLSX</button>
           </div>
         </div>
       </div>
 
       <div class="footer-note">
-        页面实时解析 · ShopPrism
+        全本地解析 · ShopPrism
         ${settings.packZip ? ' · 打包下载' : ' · 逐张下载'}
       </div>`;
   }
@@ -505,6 +666,15 @@ export async function mountPanel(adapter) {
             <input class="set-input" data-set="prefix" value="${esc(s.prefix)}" placeholder="可留空" />
           </div>
           <div class="set-row">
+            <span class="set-label">长图拼接宽度</span>
+            <select class="set-select" data-set="stitchWidth">
+              <option value="750" ${String(s.stitchWidth || '750') === '750' ? 'selected' : ''}>750px（淘宝/通用）</option>
+              <option value="790" ${String(s.stitchWidth) === '790' ? 'selected' : ''}>790px（天猫标准）</option>
+              <option value="800" ${String(s.stitchWidth) === '800' ? 'selected' : ''}>800px（京东/高清）</option>
+              <option value="0" ${String(s.stitchWidth) === '0' ? 'selected' : ''}>按原图宽度</option>
+            </select>
+          </div>
+          <div class="set-row">
             <span class="set-label">进页自动采集</span>
             <span class="switch ${s.autoCollect ? 'on' : ''}" data-set="autoCollect"></span>
           </div>
@@ -532,6 +702,21 @@ export async function mountPanel(adapter) {
       state.data = data;
       state.itemId = data.itemId || location.pathname;
       if (prevId !== state.itemId) state.checked = {};
+
+      /* 后台同步选品池状态与浏览历史快照（绝不阻塞面板渲染） */
+      if (data && (data.itemId || data.title)) {
+        const ex0 = data.extra || {};
+        Promise.all([
+          isInPool(data.platform, data.itemId, data.url),
+          isShopWatched(data.platform, data.shopName, ex0.shopUrl),
+          recordVisit(data)
+        ]).then(([inP, inS, rec]) => {
+          state.inPool = !!inP;
+          state.shopWatched = !!inS;
+          state.visitDiff = (rec && rec.diff) || null;
+          render();
+        }).catch(() => {});
+      }
       const total = (data.images || []).length + (data.videos || []).length +
         (data.skus || []).length + (data.descImages || []).length;
       if (!silent) {
@@ -727,26 +912,68 @@ export async function mountPanel(adapter) {
     }
   }
 
-  /* ---------- 导出 ---------- */
+  /* ---------- 导出（多工作表 XLSX：商品概览 + SKU明细 + 图片链接） ---------- */
   async function runExport() {
     const d = state.data;
     if (!d) return;
-    const header = ['平台', '商品ID', '商品标题', '店铺名称', '价格', '销量', '类目', '商品链接',
-      '主图数', '主图视频数', 'SKU图数', '详情图数', '主图链接', 'SKU图链接', '详情图链接'];
-    const row = [
-      d.platform, d.itemId, d.title, d.shopName, d.price, d.sales, d.category, d.url,
-      (d.images || []).length, (d.videos || []).length, (d.skus || []).length, (d.descImages || []).length,
-      (d.images || []).join(' | '),
-      (d.skus || []).map((s) => s.url).join(' | '),
-      (d.descImages || []).join(' | ')
+    const ex = d.extra || {};
+    const name = zipBaseName('商品数据包');
+    const sheets = [
+      {
+        name: '商品概览',
+        headers: ['字段', '值'],
+        rows: [
+          ['平台', d.platform || ''],
+          ['商品ID', d.itemId || ''],
+          ['商品标题', d.title || ''],
+          ['店铺名称', d.shopName || ''],
+          ['店铺ID', ex.shopId || ''],
+          ['价格', d.price || ''],
+          ['销量', ex.sold || d.sales || ''],
+          ['评价数', ex.rateCount || ex.rate || ''],
+          ['好评率', ex.favRate || ex.goodRate || ''],
+          ['收藏人数', ex.collect || ex.favCount || ''],
+          ['类目', d.category || ''],
+          ['发货地', [ex.deliverFrom, ex.freight].filter(Boolean).join(' · ')],
+          ['商品链接', d.url || ''],
+          ['主图数量', (d.images || []).length],
+          ['视频数量', (d.videos || []).length],
+          ['SKU数量', (ex.skuDetails || d.skus || []).length],
+          ['详情图数量', (d.descImages || []).length]
+        ]
+      }
     ];
-    const csv = [header, row]
-      .map((r) => r.map((c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(','))
-      .join('\r\n');
-    const name = zipBaseName('商品信息');
-    const res = await downloadText(csv, `${name}.csv`, 'text/csv;charset=utf-8');
-    toast(res && res.success !== false ? '商品信息已导出（CSV）' : '导出失败',
-      res && res.success !== false ? 'success' : 'error');
+    const skuList = Array.isArray(ex.skuDetails) && ex.skuDetails.length
+      ? ex.skuDetails
+      : (d.skus || []).map((s, i) => ({ skuId: '', specs: s.name || `规格${i + 1}`, price: d.price || '', promoPrice: '', stock: '', imageUrl: s.url || '' }));
+    if (skuList.length) {
+      sheets.push({
+        name: 'SKU明细',
+        headers: ['序号', 'SKU ID', '规格组合', '价格', '优惠价', '库存', '规格图'],
+        rows: skuList.map((s, i) => [i + 1, s.skuId || '', s.specs || '', s.price || '', s.promoPrice || '', s.stock || '', s.imageUrl || ''])
+      });
+    }
+    const imgRows = [];
+    (d.images || []).forEach((u, i) => imgRows.push(['主图', i + 1, u]));
+    (d.videos || []).forEach((u, i) => imgRows.push(['主图视频', i + 1, u]));
+    (d.skus || []).forEach((s, i) => imgRows.push(['SKU图', i + 1, s.url || '']));
+    (d.descImages || []).forEach((u, i) => imgRows.push(['详情图', i + 1, u]));
+    if (imgRows.length) {
+      sheets.push({
+        name: '素材链接',
+        headers: ['类型', '序号', '原图/视频链接'],
+        rows: imgRows
+      });
+    }
+    try {
+      const res = await downloadMultiSheetXlsx(sheets, `${name}.xlsx`);
+      toast(res && res.success !== false ? `已导出 ${sheets.length} 个工作表（XLSX）` : '导出失败',
+        res && res.success !== false ? 'success' : 'error');
+    } catch (e) {
+      const csv = sheets[0].rows.map((r) => r.map((c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      await downloadText(csv, `${name}.csv`, 'text/csv;charset=utf-8');
+      toast('已降级导出商品信息（CSV）', 'success');
+    }
   }
 
   /* ---------- 事件 ---------- */
@@ -831,14 +1058,13 @@ export async function mountPanel(adapter) {
       return;
     }
 
-    /* 可打开全屏页的字段（评价） */
+    /* 可打开弹窗/全屏页的字段（评价 / SKU明细 / 问大家） */
     const openEl2 = t.closest('[data-open]');
     if (openEl2) {
       const kind = openEl2.getAttribute('data-open');
-      if (kind === 'rates' && state.data) {
-        openRatesPage();
-        return;
-      }
+      if (kind === 'rates' && state.data) { openRatesPage(); return; }
+      if (kind === 'sku-table' && state.data) { handleTool('sku-table'); return; }
+      if (kind === 'qa' && state.data) { handleTool('qa-extract'); return; }
     }
 
     /* 宝贝ID / 店铺ID / 店铺名：点一下复制 */
@@ -894,6 +1120,23 @@ export async function mountPanel(adapter) {
       render();
       return;
     }
+    /* 缩略图上的放大镜按钮：直接打开大图预览 */
+    const zoomBtn = t.closest('[data-preview]');
+    if (zoomBtn) {
+      const idx = Number(zoomBtn.getAttribute('data-preview')) || 0;
+      const list = groupList(state.active);
+      if (list.length) {
+        openPreview({
+          list,
+          index: idx,
+          label: groupLabel(state.active),
+          onDownload: (u) => runDownload(state.active, [u], groupLabel(state.active)),
+          toast
+        });
+      }
+      return;
+    }
+
     /* 单元格：点整格即切换选中（勾选框、缩略图、序号都一样） */
     const cell = t.closest('.cell');
     if (cell) {

@@ -372,6 +372,24 @@ export const MODULES = [
     hosts: ["seller.tiktokshopglobalselling.com"]
   },
   {
+    name: "amazon_detail",
+    mode: "detail",
+    adapter: "amazon",
+    hosts: [
+      "amazon.com/dp/", "amazon.com/gp/product/", "amazon.co.uk/dp/", "amazon.de/dp/",
+      "amazon.fr/dp/", "amazon.es/dp/", "amazon.it/dp/", "amazon.co.jp/dp/",
+      "amazon.ca/dp/", "amazon.com.au/dp/", "amazon.com.mx/dp/", "amazon.sg/dp/", "amazon.in/dp/"
+    ]
+  },
+  {
+    name: "list_amazon",
+    mode: "list",
+    adapter: "list",
+    hosts: [
+      "amazon.com/s?", "amazon.co.uk/s?", "amazon.de/s?", "amazon.co.jp/s?", "amazon.ca/s?"
+    ]
+  },
+  {
     name: "temu_detail",
     mode: "detail",
     adapter: "intl",

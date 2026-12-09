@@ -8,7 +8,7 @@
  * 1688 页面有 window.lib.mtop，和淘宝是同一套，所以 callMtop 直接可用（评价见 core/rate.js）。
  */
 import { makeAdapter } from './_generic.js';
-import { formatPicUrl, callPage } from '../core/util.js';
+import { formatPicUrl, callPage, callMtop } from '../core/util.js';
 
 function aliPic(raw) {
   let t = String(raw || '').trim();
@@ -96,6 +96,92 @@ base.extract = async function () {
   const bodyText = document.body ? document.body.innerText : '';
   const rm = bodyText.match(/(?:累计评价|成交评价|评价)\s*[（(]?\s*([\d.]+\s*万?\+?)/);
   if (rm) r.extra.rate = rm[1].trim();
+
+  /* 1688 主世界 SKU 矩阵 + 供应商 / 店铺档案（probe 桥读取 dataJson，零网络开销） */
+  try {
+    const [skuModel, baseInfo] = await Promise.all([
+      pageVal('context.result.data.Root.fields.dataJson.skuModel'),
+      pageVal('context.result.data.Root.fields.dataJson.offerBaseInfo')
+    ]);
+
+    if (skuModel && typeof skuModel === 'object') {
+      const imgByVal = {};
+      (skuModel.skuProps || []).forEach((p) => {
+        (p.value || []).forEach((v) => {
+          if (v && v.name && v.imageUrl) imgByVal[String(v.name).trim()] = aliPic(v.imageUrl);
+        });
+      });
+      const infoMap = skuModel.skuInfoMap || skuModel.skuInfoMapOriginal || {};
+      const entries = Object.entries(infoMap).slice(0, 300);
+      if (entries.length) {
+        r.extra.skuDetails = entries.map(([specKey, info]) => {
+          const cleanSpecs = String(specKey).replace(/&gt;/g, ' / ');
+          const firstPart = cleanSpecs.split(' / ')[0].trim();
+          return {
+            skuId: String((info && (info.skuId || info.specId)) || ''),
+            specs: cleanSpecs,
+            price: String((info && (info.discountPrice || info.price)) || r.price || ''),
+            promoPrice: String((info && info.discountPrice) || ''),
+            stock: info && info.canBookCount != null ? String(info.canBookCount) : '',
+            imageUrl: imgByVal[firstPart] || ''
+          };
+        });
+        r.extra.skuCount = r.extra.skuDetails.length;
+      }
+    }
+
+    if (baseInfo && typeof baseInfo === 'object') {
+      const shopUrl = baseInfo.sellerWinportUrl || baseInfo.companyUrl || '';
+      if (shopUrl) r.extra.shopUrl = shopUrl.startsWith('//') ? 'https:' + shopUrl : shopUrl;
+      if (baseInfo.sellerLoginId) r.extra.sellerNick = baseInfo.sellerLoginId;
+      if (baseInfo.sellerMemberId) r.extra.shopId = String(baseInfo.sellerMemberId);
+
+      const card = {
+        platform: '1688',
+        shopName: baseInfo.companyName || r.shopName || '',
+        shopUrl: r.extra.shopUrl || '',
+        sellerType: '1688',
+        creditLevel: baseInfo.tpYear ? `诚信通 ${baseInfo.tpYear} 年` : '',
+        overallScore: '',
+        evaluates: [],
+        labels: []
+      };
+      if (baseInfo.city || baseInfo.province) {
+        r.extra.deliverFrom = [baseInfo.province, baseInfo.city].filter(Boolean).join(' ');
+        card.labels.push({ contentDesc: r.extra.deliverFrom });
+      }
+
+      /* 尝试拉取 1688 店铺 DSR 评分 */
+      if (baseInfo.sellerLoginId) {
+        try {
+          const dsr = await callMtop('mtop.1688.trade.service.MtopRateService.queryDsrRateDataV2', '1.0', {
+            loginId: String(baseInfo.sellerLoginId)
+          }, 6000);
+          const d = dsr && dsr.ok && dsr.data && dsr.data.data;
+          if (d && typeof d === 'object') {
+            const evals = [];
+            if (d.descScore || d.goodsScore) evals.push({ title: '货描相符', score: String(d.descScore || d.goodsScore) });
+            if (d.responseScore || d.serviceScore) evals.push({ title: '响应速度', score: String(d.responseScore || d.serviceScore) });
+            if (d.deliveryScore || d.logisticsScore) evals.push({ title: '发货速度', score: String(d.deliveryScore || d.logisticsScore) });
+            if (evals.length) card.evaluates = evals;
+            if (d.totalScore || d.overallScore) card.overallScore = String(d.totalScore || d.overallScore);
+          }
+        } catch (e) { /* 静默 */ }
+      }
+      r.extra.storeCard = card;
+    }
+  } catch (e) { /* 静默 */ }
+
+  if (!r.extra.skuDetails && r.skus && r.skus.length) {
+    r.extra.skuDetails = r.skus.map((s, idx) => ({
+      skuId: '',
+      specs: s.name || `规格 ${idx + 1}`,
+      price: r.price || '',
+      promoPrice: '',
+      stock: '',
+      imageUrl: s.url || ''
+    }));
+  }
 
   return r;
 };
