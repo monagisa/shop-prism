@@ -19,34 +19,57 @@ const PLATFORMS = [
   {
     key: 'ali1688',
     name: '1688',
-    idRe: /detail\.1688\.com\/offer\/(\d+)/,
+    currency: '¥',
+    idRe: /(?:detail\.1688\.com\/offer\/|1688\.com\/offer\/|[?&]offerId=)(\d{6,})/i,
     picHost: /alicdn/i
   },
   {
     key: 'jd',
     name: '京东',
-    idRe: /item\.jd\.com\/(\d+)\.html/,
+    currency: '¥',
+    idRe: /item\.jd\.com\/(\d+)\.html/i,
     picHost: /360buyimg|jd\.com/i
   },
   {
     key: 'taobao',
     name: '淘宝/天猫',
-    idRe: /(?:item\.taobao\.com|detail\.tmall\.com|detail\.tmall\.hk|item\.taobao\.hk)\/[^\s"']*?[?&]id=(\d+)/,
+    currency: '¥',
+    idRe: /(?:(?:new-)?item\.taobao\.(?:com|hk)|(?:new-|chaoshi\.)?detail\.tmall\.(?:com|hk)|detail\.(?:yao\.95095|liangxinyao)\.com)\/[^\s"']*?[?&]id=(\d+)/i,
     picHost: /alicdn|taobaocdn/i
   },
   {
     key: 'amazon',
     name: 'Amazon',
+    currency: '$',
     idRe: /\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i,
     picHost: /media-amazon|ssl-images-amazon/i
   },
   {
     key: 'pdd',
     name: '拼多多批发',
+    currency: '¥',
     idRe: /(?:pifa\.pinduoduo\.com|mobile\.yangkeduo\.com|mobile\.pinduoduo\.com)\/[^\s"']*?[?&](?:gid|goods_id|goodsId|id)=(\d+)/i,
     picHost: /pddpic|yangkeduo|pinduoduo/i
+  },
+  {
+    key: 'yiwugo',
+    name: '义乌购',
+    currency: '¥',
+    idRe: /yiwugo\.com\/(?:product|huo)\/detail\/(\d+)/i,
+    picHost: /yiwugou|yiwugo/i
   }
 ];
+
+function amazonCurrency(host) {
+  if (/\.co\.uk$/i.test(host)) return '£';
+  if (/\.(de|fr|es|it)$/i.test(host)) return '€';
+  if (/\.co\.jp$/i.test(host)) return '¥';
+  if (/\.in$/i.test(host)) return '₹';
+  if (/\.ca$/i.test(host)) return 'CA$';
+  if (/\.com\.au$/i.test(host)) return 'A$';
+  if (/\.sg$/i.test(host)) return 'S$';
+  return '$';
+}
 
 /** 按当前 host 选平台；选不到就返回 null（不认识的站不硬猜） */
 export function listPlatform(host = location.hostname) {
@@ -56,8 +79,11 @@ export function listPlatform(host = location.hostname) {
   if (/1688\.com$/i.test(host)) return PLATFORMS[0];
   if (/jd\.com$/i.test(host)) return PLATFORMS[1];
   if (/(taobao|tmall)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host)) return PLATFORMS[2];
-  if (/amazon\.(com|co\.uk|de|fr|es|it|co\.jp|ca|com\.au|com\.mx|sg|in)$/i.test(host)) return PLATFORMS[3];
+  if (/amazon\.(com|co\.uk|de|fr|es|it|co\.jp|ca|com\.au|com\.mx|sg|in)$/i.test(host)) {
+    return { ...PLATFORMS[3], currency: amazonCurrency(host) };
+  }
   if (/(pinduoduo|yangkeduo)\.com$/i.test(host)) return PLATFORMS[4];
+  if (/yiwugo\.com$/i.test(host)) return PLATFORMS[5];
   return null;
 }
 
@@ -122,26 +148,45 @@ function priceFrom(el) {
   const parts = String(el.innerText || el.textContent || '')
     .split(/\n+/).map((s) => s.trim()).filter(Boolean);
 
-  const i = parts.findIndex((p) => /[¥￥]/.test(p));
+  const curRe = /(?:US\$|CA\$|A\$|S\$|[¥￥$€£₹])/;
+  const i = parts.findIndex((p) => curRe.test(p));
   if (i < 0) {
     /* 不含货币符号的容器：整段是纯数字才算价格 */
-    const t = parts.join('');
+    const t = parts.join('').replace(/,/g, '');
     return /^\d+(?:\.\d+)?$/.test(t) ? t : '';
   }
 
-  const same = parts[i].replace(/[¥￥]/g, '').trim();
-  let out = /^\d+(?:\.\d+)?$/.test(same) ? same : '';
+  const same = parts[i].replace(/(?:US\$|CA\$|A\$|S\$|[¥￥$€£₹])/g, '').replace(/,/g, '').trim();
+  const inlineM = same.match(/^(\d+(?:\.\d+)?)/);
+  let out = inlineM ? inlineM[1] : '';
 
-  for (let k = i + 1; k < parts.length && k <= i + 3; k++) {
-    if (/^\.?\d[\d.]*$/.test(parts[k])) out += parts[k];
-    else break;
+  if (!out || !out.includes('.')) {
+    for (let k = i + 1; k < parts.length && k <= i + 3; k++) {
+      const seg = parts[k].replace(/,/g, '');
+      if (/^\.?\d[\d.]*$/.test(seg)) {
+        if (out && !out.includes('.') && !seg.startsWith('.') && seg.length === 2) {
+          out += '.' + seg;
+          break;
+        }
+        out += seg;
+      } else break;
+    }
   }
 
   if (out.startsWith('.')) out = '0' + out;
-  return /^\d/.test(out) ? out : '';
+  return /^\d+(?:\.\d+)?$/.test(out) ? out : '';
 }
 
 function pickPrice(card, text) {
+  /* Amazon 拆分为 .a-price-whole + .a-price-fraction */
+  const amzWhole = card.querySelector('.a-price .a-price-whole');
+  if (amzWhole) {
+    const w = (amzWhole.textContent || '').replace(/[^\d]/g, '');
+    const amzFrac = card.querySelector('.a-price .a-price-fraction');
+    const f = amzFrac ? (amzFrac.textContent || '').replace(/[^\d]/g, '') : '';
+    if (w) return f ? `${w}.${f}` : w;
+  }
+
   /* 淘宝把整数和小数拆成两个 span：priceInt=14 / priceFloat=.4，
      取任何一个都不完整，所以先拼这一对。 */
   const intEl = card.querySelector('[class*="priceInt" i]');
@@ -219,25 +264,40 @@ function pickShop(card, text) {
 /** 标题里常被塞进运营标签（「新品上市」「爆款推荐」「京东物流」），只剥末尾的整词 */
 function cleanTitle(t) {
   return String(t || '')
-    .replace(/^(广告|新品|自营|京东物流)\s*/, '')
-    .replace(/\s*(新品上市|爆款推荐|京东物流|限时秒杀|预售中|广告)\s*$/, '')
+    .replace(/^(广告|新品|自营|京东物流|抖店铺货|TK铺货)\s*/g, '')
+    .replace(/\s*(新品上市|爆款推荐|京东物流|限时秒杀|预售中|广告)\s*$/g, '')
     .trim();
 }
 
-/** 标题：优先 title/name 元素，其次 title 属性，再次 img[alt]，最后取卡片文本第一段 */
+const BAD_TITLE_CLS = /shop|mall|seller|store|company|tag|badge|label|promo|rank/i;
+const BAD_TITLE_TXT = /^(全店\d+件起批|退货包运费|正品险|全场包邮|店透视|商品排名|商品ID|已售[\d.万千+]+|抖店铺货|TK铺货)/;
+
+/** 标题：优先商品 title/subject 元素（排除店铺名与标签），其次 title 属性，再次 img[alt]，最后取有效卡片文本行 */
 function pickTitle(card, text) {
-  const el = card.querySelector('[class*="title" i], [class*="subject" i], [class*="name" i]');
-  const t = txt(el);
-  if (t && t.length >= 6) return cleanTitle(t).slice(0, 120);
+  const titleNodes = [...card.querySelectorAll('h2, h3, [class*="title" i], [class*="subject" i], [class*="goodsName" i], [class*="goods-name" i], [class*="productName" i]')];
+  for (const el of titleNodes) {
+    const cls = String(el.className || '');
+    if (BAD_TITLE_CLS.test(cls)) continue;
+    const t = cleanTitle(txt(el));
+    if (t.length >= 6 && !BAD_TITLE_TXT.test(t)) return t.slice(0, 120);
+  }
 
   /* 京东新版卡片没有 title 类名，商品名放在内层 div 的 title 属性上 */
   const titled = [...card.querySelectorAll('[title]')]
-    .map((e) => (e.getAttribute('title') || '').trim())
-    .find((v) => v.length >= 6 && v.length <= 160);
-  if (titled) return cleanTitle(titled).slice(0, 120);
+    .map((e) => cleanTitle(e.getAttribute('title') || ''))
+    .find((v) => v.length >= 6 && v.length <= 160 && !BAD_TITLE_TXT.test(v));
+  if (titled) return titled.slice(0, 120);
 
-  const alt = [...card.querySelectorAll('img[alt]')].map((i) => (i.alt || '').trim()).find((a) => a.length >= 6);
-  if (alt) return cleanTitle(alt).slice(0, 120);
+  const alt = [...card.querySelectorAll('img[alt]')]
+    .map((i) => cleanTitle(i.alt || ''))
+    .find((a) => a.length >= 6 && !BAD_TITLE_TXT.test(a));
+  if (alt) return alt.slice(0, 120);
+
+  const lines = String(card.innerText || text || '')
+    .split(/\n+/)
+    .map((s) => cleanTitle(s))
+    .filter((s) => s.length >= 6 && !BAD_TITLE_TXT.test(s) && !/^[¥￥$€£₹\d.\s]+$/.test(s));
+  if (lines.length) return lines[0].slice(0, 120);
 
   return cleanTitle(text).slice(0, 120);
 }
@@ -250,11 +310,15 @@ function pickTitle(card, text) {
  * 标题/价格全取不到（京东店铺页实测 235 条全是「(无标题)」就是这个原因）。
  *
  * 正确判据是「容器里的商品链接是否都指向同一个 id」：出现别的 id 才是越界。
+ * 同时限制不能爬到 body/main 或整屏大容器，避免单商品页误把页头页脚包进来。
  */
 function cardOf(link, idRe, id) {
   let cur = link;
   let best = link;
   for (let i = 0; i < 8 && cur; i++) {
+    if (cur === document.body || cur === document.documentElement || cur.tagName === 'MAIN') break;
+    const rect = cur.getBoundingClientRect ? cur.getBoundingClientRect() : null;
+    if (rect && i > 0 && rect.width > window.innerWidth * 0.85 && rect.height > 520) break;
     const ids = new Set(
       [...cur.querySelectorAll('a[href]')]
         .map((a) => (a.href.match(idRe) || [])[1])
@@ -320,6 +384,15 @@ export function scanList(platform = listPlatform()) {
       const id = String(card.getAttribute('data-sku') || '').trim();
       if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
       consider(id, `https://item.jd.com/${id}.html`, card);
+    });
+  }
+
+  /* 1688 兜底：部分新版搜索卡片走点击跳转（data-offer-id / data-offerid），没有直接 detail.1688.com <a> */
+  if (!best.size && platform.key === 'ali1688') {
+    document.querySelectorAll('[data-offer-id], [data-offerid]').forEach((card) => {
+      const id = String(card.getAttribute('data-offer-id') || card.getAttribute('data-offerid') || '').trim();
+      if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
+      consider(id, `https://detail.1688.com/offer/${id}.html`, card);
     });
   }
 

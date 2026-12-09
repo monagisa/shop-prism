@@ -11,6 +11,7 @@ import { downloadText, downloadFiles, safePath } from '../core/downloader.js';
 import { downloadXlsx, downloadMultiSheetXlsx } from '../core/xlsx.js';
 import { extractRoots } from '../core/suggest.js';
 import { savePoolItem } from '../core/pool.js';
+import { openTaskModal } from './modal.js';
 
 const CSS_ID = 'sp_list_css';
 const ROOT_ID = 'dts_item';
@@ -63,7 +64,26 @@ const CSS = `
 
 .spl-bar{display:flex;align-items:center;gap:5px;padding:7px 12px;background:#f8fafc;
   border-bottom:1px solid rgba(15,23,42,.06);flex:0 0 auto;flex-wrap:wrap}
-.spl-bar label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none;color:#334155;font-weight:500;margin-right:auto}
+#dts_item.spl-wrap .spl-all{display:inline-flex!important;align-items:center!important;gap:6px!important;
+  cursor:pointer!important;user-select:none!important;color:#334155!important;font:500 12px/1 inherit!important;
+  margin:0 auto 0 0!important;padding:3px 6px 3px 2px!important;border:0!important;background:transparent!important;
+  border-radius:6px!important;pointer-events:auto!important;appearance:none!important}
+#dts_item.spl-wrap .spl-all:hover{background:rgba(15,23,42,.04)!important;color:#0f172a!important}
+#dts_item.spl-wrap .spl-ck{position:relative!important;width:16px!important;height:16px!important;min-width:16px!important;
+  max-width:16px!important;flex:0 0 16px!important;margin:0!important;padding:0!important;border-radius:5px!important;
+  border:1.5px solid rgba(15,23,42,.26)!important;background:#ffffff!important;cursor:pointer!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  pointer-events:auto!important;appearance:none!important;transition:background-color .14s,border-color .14s,box-shadow .14s!important}
+#dts_item.spl-wrap .spl-ck:hover{border-color:#2563eb!important}
+#dts_item.spl-wrap .spl-ck.on,#dts_item.spl-wrap .spl-all.on .spl-ck{background:#2563eb!important;border-color:#2563eb!important;
+  box-shadow:0 1px 3px rgba(37,99,235,.28)!important}
+#dts_item.spl-wrap .spl-ck.on::after,#dts_item.spl-wrap .spl-all.on .spl-ck::after{content:""!important;
+  position:absolute!important;left:4.5px!important;top:1.5px!important;width:4px!important;height:8px!important;
+  border:solid #ffffff!important;border-width:0 1.8px 1.8px 0!important;transform:rotate(42deg)!important}
+#dts_item.spl-wrap .spl-all.partial .spl-ck{background:#2563eb!important;border-color:#2563eb!important}
+#dts_item.spl-wrap .spl-all.partial .spl-ck::after{content:""!important;position:absolute!important;
+  left:3px!important;top:5.5px!important;width:7px!important;height:2px!important;border:0!important;
+  border-radius:1px!important;background:#ffffff!important;transform:none!important}
 .spl-btn{height:26px;padding:0 8px;border-radius:7px;border:1px solid rgba(15,23,42,.14);
   background:#fff;color:#0f172a;font:500 11px/1 inherit;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.04);
   transition:background .15s,border-color .15s;white-space:nowrap}
@@ -74,10 +94,11 @@ const CSS = `
 
 .spl-body{flex:1 1 auto;min-height:0;overflow:auto;padding:8px 10px}
 .spl-row{display:flex;gap:9px;padding:9px 10px;margin-bottom:6px;border-radius:10px;background:#fff;
-  border:1px solid rgba(15,23,42,.07);align-items:flex-start;transition:border-color .14s,box-shadow .14s}
+  border:1px solid rgba(15,23,42,.07);align-items:flex-start;cursor:pointer;transition:border-color .14s,box-shadow .14s,background-color .14s}
 .spl-row:hover{border-color:rgba(37,99,235,.28);box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.spl-row.on{border-color:rgba(37,99,235,.48);background:#f8fbff}
 .spl-row.hit{border-color:#2563eb;background:#eff6ff;box-shadow:0 0 0 2px rgba(37,99,235,.15)}
-.spl-row input{margin-top:3px;flex:0 0 auto;accent-color:#2563eb;cursor:pointer}
+#dts_item.spl-wrap .spl-row .spl-ck{margin-top:2px!important}
 .spl-rank-num{min-width:20px;height:18px;border-radius:5px;background:#f1f5f9;color:#64748b;font-size:10px;font-weight:600;
   display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:2px}
 .spl-thumb{width:52px;height:52px;flex:0 0 auto;border-radius:8px;object-fit:cover;background:#f1f5f9;
@@ -148,9 +169,13 @@ const CSS = `
 
 let state = { items: [], checked: new Set(), platform: null, tab: 'list', q: '', rankQ: '', sort: 'default' };
 let currentMod = null;
+let hrefWatchTimer = 0;
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const itemKey = (it, idx = 0) => String((it && (it.id || it.url)) || `row_${idx}`);
+const curSym = () => (state.platform && state.platform.currency) || '¥';
 
 function toPriceNum(p) {
   const m = String(p || '').replace(/,/g, '').match(/[\d.]+/);
@@ -203,17 +228,18 @@ function computeAnalytics(items) {
         : '流量充分分散 · 新手友好';
 
   /* 价格带 5 档 */
+  const sym = curSym();
   const bands = [];
   if (prices.length) {
     if (max <= min) {
-      bands.push({ label: `¥${min.toFixed(0)}`, count: prices.length });
+      bands.push({ label: `${sym}${min.toFixed(0)}`, count: prices.length });
     } else {
       const step = Math.max(1, Math.ceil((max - min) / 5));
       for (let i = 0; i < 5; i++) {
         const lo = Math.floor(min + i * step);
         const hi = i === 4 ? Math.ceil(max) : Math.floor(min + (i + 1) * step);
         const cnt = prices.filter((p) => (i === 4 ? p >= lo && p <= hi : p >= lo && p < hi)).length;
-        if (cnt > 0) bands.push({ label: `¥${lo} ~ ¥${hi}`, count: cnt });
+        if (cnt > 0) bands.push({ label: `${sym}${lo} ~ ${sym}${hi}`, count: cnt });
       }
     }
   }
@@ -263,7 +289,7 @@ function collapse(root) {
     }
     expand();
   });
-  document.body.appendChild(rail);
+  document.documentElement.appendChild(rail);
   syncPill();
 }
 
@@ -303,7 +329,7 @@ function tip(text, type = 'info', ms = 1800) {
       'color:#fff', 'pointer-events:none', 'opacity:0', 'transition:opacity .18s',
       'box-shadow:0 8px 24px rgba(15,23,42,.22)'
     ].join(';');
-    document.body.appendChild(box);
+    document.documentElement.appendChild(box);
   }
   box.textContent = text;
   box.style.background = type === 'error' ? '#e11d48' : type === 'warning' ? '#d97706' : '#0f172a';
@@ -362,10 +388,11 @@ function renderBody(root) {
     }
     const maxBand = Math.max(1, ...st.bands.map((b) => b.count));
     const maxShop = Math.max(1, ...(st.shops.slice(0, 8).map((s) => s[1])));
+    const sym = curSym();
     box.innerHTML = `
       <div class="spl-kpis">
         <div class="spl-kpi accent"><span>已扫商品 / 店铺</span><b>${st.total} / ${st.shops.length || '—'}</b><em>当前页有效商品卡片</em></div>
-        <div class="spl-kpi"><span>均价 &amp; 区间</span><b>${st.priced ? `¥${st.avg.toFixed(1)}` : '—'}</b><em>${st.priced ? `¥${st.min.toFixed(0)} ~ ¥${st.max.toFixed(0)}` : '无价格数据'}</em></div>
+        <div class="spl-kpi"><span>均价 &amp; 区间</span><b>${st.priced ? `${sym}${st.avg.toFixed(1)}` : '—'}</b><em>${st.priced ? `${sym}${st.min.toFixed(0)} ~ ${sym}${st.max.toFixed(0)}` : '无价格数据'}</em></div>
         <div class="spl-kpi" style="grid-column:1/-1">
           <span>头部集中度（Top5 销量占比）</span>
           <b>${st.cr5 != null ? `${st.cr5}%` : '—'}</b>
@@ -417,47 +444,62 @@ function renderBody(root) {
     return;
   }
 
+  const sym = curSym();
+
   /* 主图 / 车图对比墙 */
   if (state.tab === 'wall') {
     box.innerHTML = `
       <div class="spl-wall">
-        ${vis.map(({ it, idx }) => `
-          <div class="spl-wcard ${state.checked.has(idx) ? 'on' : ''}" data-wall-i="${idx}" title="${esc(it.title)}">
+        ${vis.map(({ it, idx }) => {
+          const k = itemKey(it, idx);
+          const on = state.checked.has(k);
+          return `
+          <div class="spl-wcard ${on ? 'on' : ''}" data-wall-id="${esc(k)}" title="${esc(it.title)}">
             <img src="${esc(it.img)}" referrerpolicy="no-referrer" loading="lazy" alt="" />
             <span class="spl-wcard-rank">#${idx + 1}</span>
             <span class="spl-wcard-ck"></span>
             <div class="spl-wcard-ft">
-              <b>${it.price ? `¥${esc(it.price)}` : '—'}</b>
+              <b>${it.price ? `${sym}${esc(it.price)}` : '—'}</b>
               <span>${it.sold ? esc(it.sold) : ''}</span>
             </div>
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
       </div>`;
     return;
   }
 
   /* 商品列表视图 */
   const hitSet = new Set(findRankMatches());
-  box.innerHTML = vis.map(({ it, idx }) => `
-    <div class="spl-row ${hitSet.has(idx) ? 'hit' : ''}" data-i="${idx}">
-      <input type="checkbox" data-ck="${idx}" ${state.checked.has(idx) ? 'checked' : ''} />
+  box.innerHTML = vis.map(({ it, idx }) => {
+    const k = itemKey(it, idx);
+    const on = state.checked.has(k);
+    return `
+    <div class="spl-row ${on ? 'on' : ''} ${hitSet.has(idx) ? 'hit' : ''}" data-i="${idx}" data-id="${esc(k)}">
+      <button type="button" class="spl-ck ${on ? 'on' : ''}" role="checkbox" aria-checked="${on ? 'true' : 'false'}" data-ck="${esc(k)}" title="选中/取消选中"></button>
       <span class="spl-rank-num">${idx + 1}</span>
       <img class="spl-thumb" src="${esc(it.img)}" referrerpolicy="no-referrer" loading="lazy" data-img="${idx}" />
       <div class="spl-main">
         <div class="spl-name" data-open="${esc(it.url)}" title="${esc(it.title)}">${esc(it.title || '(无标题)')}</div>
         <div class="spl-meta">
-          ${it.price ? `<span class="spl-price">¥${esc(it.price)}</span>` : ''}
+          ${it.price ? `<span class="spl-price">${sym}${esc(it.price)}</span>` : ''}
           ${it.sold ? `<span>已售 ${esc(it.sold)}</span>` : ''}
           ${it.shop ? `<span class="spl-shop" title="${esc(it.shop)}">${esc(it.shop)}</span>` : ''}
           <span>ID ${esc(it.id)}</span>
         </div>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
   renderRankResult(root);
 }
 
 function updateBar(root) {
+  const validKeys = new Set(state.items.map((it, idx) => itemKey(it, idx)));
+  for (const k of [...state.checked]) {
+    if (!validKeys.has(k)) state.checked.delete(k);
+  }
   const n = state.checked.size;
   const vis = visibleIndices();
+  const visChecked = vis.filter(({ it, idx }) => state.checked.has(itemKey(it, idx))).length;
   const btnPool = root.querySelector('[data-act="add-pool"]');
   const btnCsv = root.querySelector('[data-act="csv"]');
   const btnXlsx = root.querySelector('[data-act="xlsx"]');
@@ -466,15 +508,25 @@ function updateBar(root) {
   if (btnCsv) { btnCsv.disabled = !n; btnCsv.textContent = n ? `CSV(${n})` : 'CSV'; }
   if (btnXlsx) { btnXlsx.disabled = !n; btnXlsx.textContent = n ? `XLSX(${n})` : 'XLSX'; }
   if (btnImg) { btnImg.disabled = !n; btnImg.textContent = n ? `下主图(${n})` : '下载主图'; }
-  const all = root.querySelector('[data-act="all"]');
-  if (all) all.checked = vis.length > 0 && vis.every(({ idx }) => state.checked.has(idx));
+  const allBtn = root.querySelector('[data-act="all"]');
+  if (allBtn) {
+    const isAll = vis.length > 0 && visChecked === vis.length;
+    const isPartial = visChecked > 0 && visChecked < vis.length;
+    allBtn.classList.toggle('on', isAll);
+    allBtn.classList.toggle('partial', isPartial);
+    allBtn.setAttribute('aria-checked', isAll ? 'true' : isPartial ? 'mixed' : 'false');
+  }
 }
 
 function refresh(root) {
   const r = scanList();
   state.platform = r.platform;
   state.items = r.items;
-  state.checked = new Set();
+  /* 保留仍然在当前页的已选商品 ID，避免滚动补扫或收起展开时丢失勾选 */
+  const nextKeys = new Set(r.items.map((it, idx) => itemKey(it, idx)));
+  const kept = new Set();
+  state.checked.forEach((k) => { if (nextKeys.has(k)) kept.add(k); });
+  state.checked = kept;
 
   const pill = root.querySelector('.spl-pill');
   if (pill) {
@@ -538,7 +590,10 @@ export function mountListPanel(mod) {
       <span class="spl-rank-res" id="spl-rank-res"></span>
     </div>
     <div class="spl-bar">
-      <label><input type="checkbox" data-act="all" /> 全选</label>
+      <button type="button" class="spl-all" role="checkbox" aria-checked="false" data-act="all">
+        <span class="spl-ck" aria-hidden="true"></span>
+        <span>全选</span>
+      </button>
       <button class="spl-btn" data-act="add-pool" disabled>入选品池</button>
       <button class="spl-btn" data-act="csv" disabled>CSV</button>
       <button class="spl-btn" data-act="xlsx" disabled>XLSX</button>
@@ -549,7 +604,7 @@ export function mountListPanel(mod) {
       <span>仅扫描当前已渲染商品 · 滚动后点刷新补扫</span>
       <span>ShopPrism</span>
     </div>`;
-  document.body.appendChild(root);
+  document.documentElement.appendChild(root);
 
   refresh(root);
 
@@ -560,6 +615,18 @@ export function mountListPanel(mod) {
       refresh(root);
     }, ms);
   });
+
+  /* SPA 翻页 / 切排序 / 重新搜索时自动补扫，避免一直停留在上一页旧数据 */
+  clearInterval(hrefWatchTimer);
+  let lastHref = location.href;
+  hrefWatchTimer = setInterval(() => {
+    if (!document.getElementById(ROOT_ID)) { clearInterval(hrefWatchTimer); return; }
+    if (location.href !== lastHref) {
+      lastHref = location.href;
+      setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root); }, 1000);
+      setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root); }, 2600);
+    }
+  }, 1500);
 
   root.querySelector('#spl-q').addEventListener('input', (e) => {
     state.q = e.target.value || '';
@@ -602,12 +669,24 @@ export function mountListPanel(mod) {
       return;
     }
 
+    /* 全选 / 取消全选当前可见商品 */
+    const allBtn = t.closest('[data-act="all"]');
+    if (allBtn) {
+      const vis = visibleIndices();
+      const allSelected = vis.length > 0 && vis.every(({ it, idx }) => state.checked.has(itemKey(it, idx)));
+      if (allSelected) vis.forEach(({ it, idx }) => state.checked.delete(itemKey(it, idx)));
+      else vis.forEach(({ it, idx }) => state.checked.add(itemKey(it, idx)));
+      renderBody(root);
+      updateBar(root);
+      return;
+    }
+
     /* 主图对比墙点击选中 */
-    const wcard = t.closest('[data-wall-i]');
+    const wcard = t.closest('[data-wall-id]');
     if (wcard) {
-      const idx = Number(wcard.getAttribute('data-wall-i'));
-      if (state.checked.has(idx)) state.checked.delete(idx); else state.checked.add(idx);
-      wcard.classList.toggle('on', state.checked.has(idx));
+      const k = wcard.getAttribute('data-wall-id');
+      if (state.checked.has(k)) state.checked.delete(k); else state.checked.add(k);
+      wcard.classList.toggle('on', state.checked.has(k));
       updateBar(root);
       return;
     }
@@ -618,14 +697,33 @@ export function mountListPanel(mod) {
     const openNode = t.closest('[data-open]');
     if (openNode) {
       const url = openNode.getAttribute('data-open');
-      if (url) window.open(url, '_blank');
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
       return;
     }
 
     const imgNode = t.closest('[data-img]');
     if (imgNode) {
       const it = state.items[Number(imgNode.getAttribute('data-img'))];
-      if (it && it.img) window.open(it.img, '_blank');
+      if (it && it.img) window.open(it.img, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    /* 点击复选框或整行空白区域均可切换选中（避免宿主 CSS 影响原生 checkbox 或点不中） */
+    const ckNode = t.closest('[data-ck]');
+    const rowNode = ckNode ? ckNode.closest('.spl-row') : t.closest('.spl-row');
+    if (rowNode) {
+      const k = (ckNode && ckNode.getAttribute('data-ck')) || rowNode.getAttribute('data-id');
+      if (k) {
+        if (state.checked.has(k)) state.checked.delete(k); else state.checked.add(k);
+        const on = state.checked.has(k);
+        rowNode.classList.toggle('on', on);
+        const ckEl = rowNode.querySelector('.spl-ck');
+        if (ckEl) {
+          ckEl.classList.toggle('on', on);
+          ckEl.setAttribute('aria-checked', on ? 'true' : 'false');
+        }
+        updateBar(root);
+      }
       return;
     }
 
@@ -669,7 +767,7 @@ export function mountListPanel(mod) {
       return;
     }
 
-    const picked = [...state.checked].map((i) => state.items[i]).filter(Boolean);
+    const picked = state.items.filter((it, idx) => state.checked.has(itemKey(it, idx)));
 
     if (t.closest('[data-act="add-pool"]')) {
       if (!picked.length) return;
@@ -720,34 +818,33 @@ export function mountListPanel(mod) {
     if (t.closest('[data-act="img"]')) {
       const files = picked
         .filter((x) => x.img)
-        .map((x) => ({
-          name: `${safePath(x.id)}_${safePath((x.title || '').slice(0, 24))}.jpg`,
+        .map((x, idx) => ({
+          name: `${String(idx + 1).padStart(2, '0')}_${safePath(x.id)}_${safePath((x.title || '').slice(0, 24))}`,
           url: x.img
         }));
       if (!files.length) { tip('所选商品没有主图', 'warning'); return; }
+      const runBatch = async (subset, modal) => {
+        const r = await downloadFiles(subset, {
+          zip: subset.length > 1,
+          zipName: `主图车图_${subset.length}张`,
+          onFile: (i, patch) => modal.updateFile(subset[i]._origIdx != null ? subset[i]._origIdx : i, patch),
+          onStage: (st, info) => modal.stage(st, info)
+        });
+        if (r && r.success === false && r.error) tip(r.error, 'error', 2600);
+      };
+      const modal = openTaskModal({
+        title: `下载主图车图 (${files.length})`,
+        files,
+        onRetry: (failedIndices) => {
+          const retryList = failedIndices.map((i) => ({ ...files[i], _origIdx: i }));
+          runBatch(retryList, modal);
+        }
+      });
       try {
-        await downloadFiles(files, { zipName: `主图车图_${files.length}张` });
-        tip(`开始打包下载 ${files.length} 张主图`);
+        await runBatch(files, modal);
       } catch (e) {
         tip('下载失败：' + ((e && e.message) || e), 'error');
       }
-    }
-  });
-
-  root.addEventListener('change', (ev) => {
-    const t = ev.target;
-    if (t.matches('[data-act="all"]')) {
-      const vis = visibleIndices();
-      if (t.checked) vis.forEach(({ idx }) => state.checked.add(idx));
-      else vis.forEach(({ idx }) => state.checked.delete(idx));
-      renderBody(root);
-      updateBar(root);
-      return;
-    }
-    if (t.matches('[data-ck]')) {
-      const i = Number(t.getAttribute('data-ck'));
-      if (t.checked) state.checked.add(i); else state.checked.delete(i);
-      updateBar(root);
     }
   });
 }

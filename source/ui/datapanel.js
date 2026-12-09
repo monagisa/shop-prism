@@ -67,7 +67,7 @@ const CSS = `
 .spd-sum span{color:#64748b;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spd-opt{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#475569;margin-bottom:9px}
 .spd-opt label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
-.spd-opt input{accent-color:#2563eb}
+.spd-opt input{appearance:auto!important;-webkit-appearance:checkbox!important;width:14px!important;height:14px!important;opacity:1!important;position:static!important;margin:0!important;pointer-events:auto!important;accent-color:#2563eb!important;cursor:pointer!important}
 .spd-all{display:flex;gap:6px}
 .spd-btn{flex:1;height:29px;border:1px solid rgba(15,23,42,.14);border-radius:8px;background:#fff;color:#0f172a;
   font:500 11.5px/1 inherit;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:background .15s,border-color .15s}

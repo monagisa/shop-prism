@@ -79,6 +79,12 @@ export const MODULES = [
     hosts: ["vip.com"]
   },
   {
+    name: "list_yiwugo",
+    mode: "list",
+    adapter: "list",
+    hosts: ["//www.yiwugo.com/search", "//yiwugo.com/search"]
+  },
+  {
     name: "dom_yiwugo",
     mode: "detail",
     adapter: "domestic",
@@ -118,7 +124,8 @@ export const MODULES = [
     mode: "list",
     adapter: "list",
     hosts: [
-      "//s.taobao.com/search", "//new-s.taobao.com/",
+      "//s.taobao.com/", "//new-s.taobao.com/",
+      "//list.tmall.com/", "//list.tmall.hk/",
       "tmall.com/search.htm", "taobao.com/search.htm",
       "tmall.com/category.htm", "taobao.com/category.htm",
       "tmall.com/category-", "taobao.com/category-",
@@ -392,7 +399,9 @@ export const MODULES = [
     mode: "list",
     adapter: "list",
     hosts: [
-      "amazon.com/s?", "amazon.co.uk/s?", "amazon.de/s?", "amazon.co.jp/s?", "amazon.ca/s?"
+      "amazon.com/s?", "amazon.co.uk/s?", "amazon.de/s?", "amazon.fr/s?",
+      "amazon.es/s?", "amazon.it/s?", "amazon.co.jp/s?", "amazon.ca/s?",
+      "amazon.com.au/s?", "amazon.com.mx/s?", "amazon.sg/s?", "amazon.in/s?"
     ]
   },
   {
