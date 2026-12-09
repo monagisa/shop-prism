@@ -2280,6 +2280,11 @@
   background: #2563eb !important;
 }
 
+#dts_item .switch.on::after {
+  left: 16px !important;
+  transform: none !important;
+}
+
 #dts_item .footer-note {
   color: #94a3b8 !important;
   font-size: 10.5px;
