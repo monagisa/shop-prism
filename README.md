@@ -2,7 +2,7 @@
 
 **电商商品素材与评价数据工作台** · Manifest V3 浏览器扩展
 
-[![version](https://img.shields.io/badge/version-1.29.0-2563eb)](https://github.com/monagisa/shop-prism/releases)
+[![version](https://img.shields.io/badge/version-1.29.1-2563eb)](https://github.com/monagisa/shop-prism/releases)
 [![manifest](https://img.shields.io/badge/Manifest-V3-0f172a)](https://developer.chrome.com/docs/extensions/develop/migrate)
 [![license](https://img.shields.io/badge/license-MIT-10b981)](./LICENSE)
 
