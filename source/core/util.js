@@ -84,18 +84,22 @@ export function pickText(selectors, maxLen = 500, root = document) {
 
 /**
  * 图片 URL 归一化 —— 去掉缩略图后缀还原原图
- * 与平台原图命名一致：_q50.jpg_.webp / _q90.jpg / _1200x1200.jpg / _430x430q90.jpg 等
+ * 与平台原图命名一致：_q50.jpg_.webp / _q90.jpg / _1200x1200.jpg / _430x430q90.jpg / _sum.jpg / _b.jpg 等
  */
 export function formatPicUrl(url) {
   let t = String(url || '').trim();
   if (!t) return '';
   if (t.startsWith('//')) t = 'https:' + t;
-  t = t.replace(/_q\d+\.jpg_\.webp$/i, '')
-    .replace(/_q\d+\.jpg$/i, '')
-    .replace(/_\d+x\d+q\d+\.jpg$/i, '')
-    .replace(/_\d+x\d+\.jpg$/i, '')
-    .replace(/_\d+x\d+\.(jpg|png|webp)$/i, '')
-    .replace(/\.(jpg|png|webp)_\.webp$/i, '');
+  /* 阿里图床（淘宝/天猫/1688）：原图是「…!!卖家ID-0-xxx.jpg」，后面追加的
+     _.webp / _sum.jpg / _b.jpg / _460x460q90.jpg_.webp 都是派生图后缀。
+     截到第一个图片扩展名为止（保留原扩展名，去掉会 404） */
+  if (/\.alicdn\.com\//i.test(t)) {
+    const m = t.match(/^(.*?\.(?:jpe?g|png|webp|gif))_[^/?#]*(?:[?#].*)?$/i);
+    if (m) return m[1];
+  }
+  /* 非阿里图床：仅剥离跟在真实图片扩展名之后的派生后缀，绝不误删唯一扩展名 */
+  t = t.replace(/(\.(?:jpe?g|png|webp|gif))_(?:q\d+|b|sum|\d+x\d+(?:xz|q\d+)?)\.(?:jpe?g|png|webp)(?:_\.webp)?$/i, '$1')
+    .replace(/(\.(?:jpe?g|png|webp|gif))_\.webp$/i, '$1');
   return t;
 }
 

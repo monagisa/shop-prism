@@ -14,10 +14,9 @@ function aliPic(raw) {
   let t = String(raw || '').trim();
   if (!t) return '';
   if (t.startsWith('//')) t = 'https:' + t;
-  /* 1688 / cbu01 缩略图后缀 */
+  /* 1688 / cbu01 缩略图后缀（保留真实扩展名 $1，避免 404） */
   return formatPicUrl(t)
-    .replace(/_\d+x\d+(xz)?\.(jpg|png|webp)$/i, '')
-    .replace(/\.(jpg|png|webp)_\d+x\d+\.(jpg|png|webp)$/i, '');
+    .replace(/(\.(?:jpe?g|png|webp|gif))_\d+x\d+(?:xz|q\d+)?\.(?:jpe?g|png|webp)$/i, '$1');
 }
 
 /** 页面变量在主世界，得通过 probe 桥取 */
@@ -28,6 +27,29 @@ async function pageVal(path) {
   } catch (e) {
     return '';
   }
+}
+
+/** 页面数据里的主图列表（各版本字段名不同，逐个试；只收图片 URL 字符串） */
+async function galleryFromData() {
+  const paths = [
+    'context.result.data.gallery.fields',
+    'context.result.data.mainPicture.fields',
+    'context.result.global.globalData.images',
+    '__INIT_DATA__.globalData.images'
+  ];
+  for (const p of paths) {
+    const v = await pageVal(p);
+    if (!v || typeof v !== 'object') continue;
+    const lists = Array.isArray(v) ? [v]
+      : ['offerImgList', 'mainImage', 'images', 'imageList', 'mainImgs'].map((k) => v[k]).filter(Array.isArray);
+    for (const list of lists) {
+      const urls = list.map((x) => (typeof x === 'string' ? x
+        : x && (x.fullPathImageURI || x.originalImageURI || x.imageURI || x.url || x.src))).filter(Boolean);
+      const out = Array.from(new Set(urls.map(aliPic).filter((u) => /alicdn\.com/i.test(u))));
+      if (out.length) return out;
+    }
+  }
+  return [];
 }
 
 const base = makeAdapter({
@@ -74,6 +96,22 @@ const base = makeAdapter({
 const orig = base.extract.bind(base);
 base.extract = async function () {
   const r = await orig();
+
+  /* 主图：2026 版 SKU 小图（.item-image-icon）同样是 .ant-image-img，通用选择器会把几十张 SKU 图
+     混进主图。先用页面数据里的主图列表，取不到再从 DOM 结果里剔除 SKU 区域的图 */
+  const dataImgs = await galleryFromData();
+  if (dataImgs.length) {
+    r.images = dataImgs;
+  } else if (r.images.length) {
+    const skuSet = new Set();
+    document.querySelectorAll('.item-image-icon img, [class*="sku"] img').forEach((n) => {
+      const raw = n.getAttribute('data-lazy-load-src') || n.getAttribute('data-src') || n.getAttribute('src');
+      const v = aliPic(raw);
+      if (v) skuSet.add(v);
+    });
+    const kept = r.images.filter((u) => !skuSet.has(u));
+    if (kept.length) r.images = kept;
+  }
 
   /* 主图兜底：1688 主图常挂 data-lazy-load-src */
   if (!r.images.length) {

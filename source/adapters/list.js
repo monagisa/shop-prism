@@ -15,6 +15,8 @@
  * 站点大改版时要回来调。
  */
 
+import { formatPicUrl } from '../core/util.js';
+
 const PLATFORMS = [
   {
     key: 'ali1688',
@@ -104,15 +106,24 @@ const imgSrc = (i) => i.getAttribute('data-lazy-img')
   || '';
 
 /**
- * 列表页拿到的是缩略图，例如 1688：
- *   …/O1CN01xxx_!!2217-0-cib.jpg_460x460q100.jpg_.webp
- * 去掉 `_460x460q100.jpg_.webp` 这一段才是原图。淘宝同款后缀。
+ * 列表页拿到的是缩略图，例如 1688 / 淘宝 / 京东 / 拼多多 / Amazon：
+ *   · alicdn：…/O1CN01xxx.jpg_460x460q100.jpg_.webp → 保留 .jpg 还原原图
+ *   · 京东：/s480x480_jfs/…jpg.avif → /jfs/…jpg
+ *   · 拼多多：?imageView2/... → 去掉裁剪参数
+ *   · Amazon：._AC_UL320_.jpg → .jpg
  */
 function normalizeImg(u) {
-  let t = String(u || '').trim();
+  let t = formatPicUrl(u);
   if (!t) return '';
-  if (t.startsWith('//')) t = 'https:' + t;
-  return t.replace(/(\.(?:jpg|jpeg|png|webp))_\d+x\d+[^/]*$/i, '$1');
+  if (/360buyimg/i.test(t)) {
+    t = t.replace(/\/s\d+x\d+_jfs\//i, '/jfs/')
+      .replace(/(\.(?:jpe?g|png|gif))\.(?:avif|webp)(\?.*)?$/i, '$1$2');
+  } else if (/pddpic|yangkeduo|pinduoduo/i.test(t)) {
+    t = t.replace(/\?(imageView2|imageMogr2)[^#]*$/i, '');
+  } else if (/media-amazon|ssl-images-amazon/i.test(t)) {
+    t = t.replace(/\._[A-Z0-9_,]+_\.(jpe?g|png|webp)(\?.*)?$/i, '.$1');
+  }
+  return t;
 }
 
 /** 卡片里最大的那张图才是主图，其余是图标 / 店铺 logo / 活动角标 */

@@ -5,6 +5,31 @@
 
 ---
 
+## v1.29.2 — 2026-12-14
+
+### 修复
+
+- **阿里图床与多平台图片 URL 扩展名被误删（`core/util.js`、`adapters/ali1688.js`、`adapters/pdd.js`）**：
+  - 修复 `formatPicUrl()` 将 `xxx.jpg_.webp` / `xxx.png_.webp` 裁成无扩展名导致 404（1688 主图空白/下载失败、淘宝 PNG 被误补 `.jpg`）的问题；`*.alicdn.com/` 统一保留首个真实扩展名并剥离后续 `_.webp` / `_sum.jpg` / `_b.jpg` / `_460x460q90.jpg_.webp` 等派生后缀与冗余 query（感谢社区 Fork `moneeds/shop-prism` 反馈）。
+  - 同步修复 `aliPic()` 与 `pddPic()` 中可能误删唯一文件扩展名的正则。
+- **1688 主图混入 SKU 缩略图（`adapters/ali1688.js`）**：2026 版 SKU 小图（`.item-image-icon`）与主图共用 `.ant-image-img`；改为优先读取主世界页面数据主图列表，兜底 DOM 抓取时剔除 SKU 区域图片（含懒加载属性）。
+- **拼多多 H5 低价 SKU 价格显示扩大 100 倍（`adapters/pdd.js`）**：修复 `groupPrice` 在 10 元以下（如 `990` 分）未被除以 100 误显示为 `¥990` 的问题。
+- **列表页主图高清归一化（`adapters/list.js`）**：列表页与主图对比墙统一接入 `formatPicUrl()` 与京东/拼多多/Amazon 原图还原规则，下载主图不再落成小尺寸 `.avif`/`.webp` 缩略图。
+- **下载文件名扩展名误判（`core/downloader.js`）**：`withExt()` 改为仅识别常见媒体/文档扩展名，避免商品标题含 `1.5m`、`2.0` 等小数/单位结尾时漏补 `.jpg`/`.png`。
+
+---
+
+## v1.29.1 — 2026-12-10
+
+### 新增与修复
+
+- **动态水位波浪球下载进度（`ui/modal.js` + `style.css`）**：双层 SVG 水波纹随进度上升，内置自包含样式防止宿主页面或 CSS 缓存干扰。
+- **淘宝「问大家」5 层多源采集（`core/qa.js` + `page/mtop.js` + `ui/qa.js`）**：融合页面内置状态、被动 MTOP 缓存、`detail.getdetail` `apiStack`、多候选问答接口与新版 DOM 锚点抓取，新增一键「展开页面问大家并同步」。
+- **全网找货 GBK 编码 + 真实位图搜图 + UI 精修（`core/util.js` + `ui/sourcing.js` + `ui/profit.js`）**：内置原生 `encodeGbkUri()` 修复 1688 搜索乱码；复制真实 PNG 原图至剪贴板直达 1688 搜图；消除弹窗底部横向滚动条并重构浅色卡片布局。
+- **列表页全链路检修（`ui/listpanel.js` + `adapters/list.js` + `adapters/registry.js`）**：新增拼多多批发/义乌购/Amazon 12 国站列表支持与多币种价格识别；改用自包含自定义复选框、按商品 ID 持久勾选与 SPA 翻页自动补扫。
+
+---
+
 ## v1.29.0 — 2026-12-09
 
 ### 新增功能（对标全套选品与运营核心链路）

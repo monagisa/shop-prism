@@ -40,9 +40,10 @@ export async function fetchBlob(url, referer) {
   throw lastErr || new Error('抓取失败');
 }
 
-/** 确保文件名带正确扩展名 */
+/** 确保文件名带正确扩展名（仅认常见媒体/文档扩展名，避免标题含「1.5m」「2.0」被误判为扩展名） */
+const KNOWN_EXT_RE = /\.(?:jpe?g|png|webp|gif|bmp|avif|mp4|m3u8|mov|mp3|m4a|csv|xlsx|txt|zip|json|pdf)$/i;
 function withExt(name, blob, fallbackUrl) {
-  if (/\.[a-z0-9]{2,5}$/i.test(name)) return name;
+  if (KNOWN_EXT_RE.test(name)) return name;
   const type = (blob && blob.type) || '';
   let ext = '';
   if (type.includes('png')) ext = 'png';

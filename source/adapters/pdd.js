@@ -19,8 +19,8 @@ function pddPic(raw) {
   let t = String(raw || '').trim();
   if (!t) return '';
   if (t.startsWith('//')) t = 'https:' + t;
-  /* 拼多多图床缩略参数 */
-  return t.replace(/_\d+x\d+(q\d+)?\.(jpg|png|webp)$/i, '')
+  /* 拼多多图床缩略参数：仅剥离跟在扩展名后的重复尺寸后缀与七牛裁剪 query，保留原扩展名 */
+  return t.replace(/(\.(?:jpe?g|png|webp|gif))_\d+x\d+(?:q\d+)?\.(?:jpe?g|png|webp)$/i, '$1')
     .replace(/\?(imageView2|imageMogr2)[^#]*$/i, '');
 }
 
@@ -111,11 +111,16 @@ async function h5Embedded() {
     const specs = Array.isArray(s.specs)
       ? s.specs.map((sp) => (sp.spec_key ? `${sp.spec_key}:${sp.spec_value}` : sp.spec_value)).filter(Boolean).join(' / ')
       : String(s.specName || '');
-    const gp = Number(s.groupPrice || s.group_price || s.normalPrice || 0);
+    const rawGp = s.groupPrice ?? s.group_price ?? s.normalPrice;
+    const gp = Number(rawGp || 0);
+    const isYuanStr = typeof rawGp === 'string' && rawGp.includes('.');
+    const priceStr = gp > 0
+      ? (isYuanStr ? gp.toFixed(2) : (gp / 100).toFixed(2))
+      : '';
     return {
       skuId: String(s.skuID || s.skuId || s.sku_id || ''),
       specs: specs || String(s.skuID || ''),
-      price: gp > 0 ? String(gp > 1000 ? (gp / 100).toFixed(2) : gp) : '',
+      price: priceStr,
       promoPrice: '',
       stock: s.quantity != null ? String(s.quantity) : '',
       imageUrl: s.thumbUrl ? pddPic(s.thumbUrl) : ''
