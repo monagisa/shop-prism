@@ -170,6 +170,7 @@ const CSS = `
 let state = { items: [], checked: new Set(), platform: null, tab: 'list', q: '', rankQ: '', sort: 'default' };
 let currentMod = null;
 let hrefWatchTimer = 0;
+let domObserver = null;
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -616,11 +617,33 @@ export function mountListPanel(mod) {
     }, ms);
   });
 
-  /* SPA 翻页 / 切排序 / 重新搜索时自动补扫，避免一直停留在上一页旧数据 */
+  /* SPA 翻页 / 切排序 / 重新搜索 / 登录后延迟渲染时自动补扫 */
+  let mutTimer = 0;
+  let needAutoScan = () => state.items.length === 0;
+  const startDomWatch = () => {
+    if (domObserver) { try { domObserver.disconnect(); } catch (e) {} }
+    if (!document.body) return;
+    domObserver = new MutationObserver(() => {
+      if (!document.getElementById(ROOT_ID)) { domObserver.disconnect(); return; }
+      if (!needAutoScan()) return;
+      clearTimeout(mutTimer);
+      mutTimer = setTimeout(() => {
+        if (!document.getElementById(ROOT_ID) || !needAutoScan()) return;
+        refresh(root);
+      }, 800);
+    });
+    domObserver.observe(document.body, { childList: true, subtree: true });
+  };
+  startDomWatch();
+
   clearInterval(hrefWatchTimer);
   let lastHref = location.href;
   hrefWatchTimer = setInterval(() => {
-    if (!document.getElementById(ROOT_ID)) { clearInterval(hrefWatchTimer); return; }
+    if (!document.getElementById(ROOT_ID)) {
+      clearInterval(hrefWatchTimer);
+      if (domObserver) { try { domObserver.disconnect(); } catch (e) {} }
+      return;
+    }
     if (location.href !== lastHref) {
       lastHref = location.href;
       setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root); }, 1000);

@@ -36,7 +36,7 @@ const PLATFORMS = [
     key: 'taobao',
     name: '淘宝/天猫',
     currency: '¥',
-    idRe: /(?:(?:new-)?item\.taobao\.(?:com|hk)|(?:new-|chaoshi\.)?detail\.tmall\.(?:com|hk)|detail\.(?:yao\.95095|liangxinyao)\.com)\/[^\s"']*?[?&]id=(\d+)/i,
+    idRe: /(?:(?:taobao|tmall|jiyoujia)\.(?:com|hk)|95095\.com|liangxinyao\.com)\/[^\s"']*?(?:item(?:_o)?\.htm|detail\.htm)[^\s"']*?[?&](?:id|itemId|item_id|nid)=(\d{6,})/i,
     picHost: /alicdn|taobaocdn/i
   },
   {
@@ -80,7 +80,7 @@ export function listPlatform(host = location.hostname) {
      额外传 order: true 让面板标题显示「订单商品」。 */
   if (/1688\.com$/i.test(host)) return PLATFORMS[0];
   if (/jd\.com$/i.test(host)) return PLATFORMS[1];
-  if (/(taobao|tmall)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host)) return PLATFORMS[2];
+  if (/(taobao|tmall|jiyoujia)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host) || /(?:95095|liangxinyao)\.com$/i.test(host)) return PLATFORMS[2];
   if (/amazon\.(com|co\.uk|de|fr|es|it|co\.jp|ca|com\.au|com\.mx|sg|in)$/i.test(host)) {
     return { ...PLATFORMS[3], currency: amazonCurrency(host) };
   }
@@ -96,14 +96,21 @@ export function isOrderPage() {
 
 const txt = (el) => (el ? (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() : '');
 
-/** 懒加载的图：真实地址常在 data-* 里，src 只是占位 */
-const imgSrc = (i) => i.getAttribute('data-lazy-img')
-  || i.getAttribute('data-src')
-  || i.getAttribute('data-original')
-  || i.getAttribute('data-ks-lazyload')
-  || i.currentSrc
-  || i.src
-  || '';
+/** 懒加载的图：真实地址常在 data-* 里，过滤掉 data:image 占位图 */
+function imgSrc(i) {
+  const attrs = ['data-lazy-img', 'data-lazy-src', 'data-src', 'data-original', 'data-ks-lazyload', 'data-actualsrc'];
+  for (const a of attrs) {
+    const v = (i.getAttribute(a) || '').trim();
+    if (v && !/^data:image\//i.test(v)) return v;
+  }
+  const ss = (i.getAttribute('srcset') || '').trim();
+  if (ss) {
+    const first = ss.split(',')[0].trim().split(/\s+/)[0];
+    if (first && !/^data:image\//i.test(first)) return first;
+  }
+  const cur = (i.currentSrc || i.src || '').trim();
+  return cur && !/^data:image\//i.test(cur) ? cur : '';
+}
 
 /**
  * 列表页拿到的是缩略图，例如 1688 / 淘宝 / 京东 / 拼多多 / Amazon：
@@ -343,6 +350,48 @@ function cardOf(link, idRe, id) {
   return best;
 }
 
+const inPlugin = (el) => !!(el && el.closest && el.closest('#dts_item, #dts_item_pill, #dts_dialog_mask, #dts_source_mask, #dts_qa_mask, #dts_sku_mask'));
+
+/** 从淘宝/天猫卡片（含 2025/2026 无 <a> 跳转卡 & 直通车推广卡）中提取商品 ID 与链接 */
+function extractTaobaoCardMeta(card, idRe, idx) {
+  const links = [];
+  if (card.tagName === 'A' && card.href) links.push(card);
+  card.querySelectorAll('a[href]').forEach((a) => links.push(a));
+
+  for (const a of links) {
+    const m = a.href.match(idRe);
+    if (m && m[1]) return { id: m[1], url: a.href.split('#')[0] };
+  }
+
+  /* 2025/2026 新版搜索卡常用 id="item_id_1234567890" 或 data-item-id / data-nid / data-id */
+  const idNodes = [card, ...card.querySelectorAll('[id*="item_id_"], [data-item-id], [data-itemid], [data-nid], [data-id], [data-auction-id]')];
+  for (const n of idNodes) {
+    const rawId = n.id || '';
+    const im = rawId.match(/item_id_(\d{6,})/i);
+    if (im) return { id: im[1], url: `https://item.taobao.com/item.htm?id=${im[1]}` };
+    for (const attr of ['data-item-id', 'data-itemid', 'data-nid', 'data-id', 'data-auction-id']) {
+      const v = String(n.getAttribute(attr) || '').trim();
+      if (/^\d{8,}$/.test(v)) return { id: v, url: `https://item.taobao.com/item.htm?id=${v}` };
+    }
+  }
+
+  /* 直通车/活动跳转链接中若带 id/nid 参数也能捞出 */
+  for (const a of links) {
+    const m = a.href.match(/[?&](?:id|nid|itemId|item_id)=(\d{8,})/i);
+    if (m && m[1]) return { id: m[1], url: a.href.split('#')[0] };
+  }
+
+  /* 兜底：推广卡 / 纯 JS 跳转卡没有明文 ID 时，用主图特征码做稳定去重键 */
+  const firstLink = links.find((a) => /^https?:\/\//i.test(a.href) && !/javascript:/i.test(a.href));
+  const img = pickImg(card, /alicdn|taobaocdn/i);
+  const hashM = img && img.match(/(O1CN01[A-Za-z0-9]{8,}|TB\d[A-Za-z0-9]{8,})/);
+  const fallbackId = hashM ? hashM[1].slice(0, 18) : `tb_${idx + 1}`;
+  return {
+    id: fallbackId,
+    url: (firstLink && firstLink.href.split('#')[0]) || location.href
+  };
+}
+
 /**
  * 扫当前页面，返回商品数组。
  * 只读 DOM，不滚动、不点击——用户自己滚到哪就扫到哪，和详情页采集的原则一致。
@@ -355,7 +404,7 @@ export function scanList(platform = listPlatform()) {
   const best = new Map();
 
   const consider = (id, url, card) => {
-    if (!id || !card) return;
+    if (!id || !card || inPlugin(card)) return;
     const text = txt(card);
     const it = {
       id,
@@ -380,11 +429,82 @@ export function scanList(platform = listPlatform()) {
   };
 
   const links = [...document.querySelectorAll('a[href]')]
-    .filter((a) => platform.idRe.test(a.href));
+    .filter((a) => !inPlugin(a) && platform.idRe.test(a.href));
 
   for (const a of links) {
     const id = (a.href.match(platform.idRe) || [])[1];
     consider(id, a.href.split('#')[0], cardOf(a, platform.idRe, id));
+  }
+
+  /* 淘宝/天猫新版搜索页 & 首页 & 店铺页：
+     2025/2026 版搜索卡片常使用 doubleCardWrapperAdapt / commonCard / CardV2 / item_id_
+     并通过 React onClick 或 simba 推广链接跳转，没有标准 item.taobao.com?id= 的 <a>。
+     这里按卡片容器补扫（并过滤掉外层嵌套壳，只扫叶子卡片），再以大主图+价格做最终兜底。 */
+  if (platform.key === 'taobao') {
+    const TB_CARD_SELS = [
+      '[class*="doubleCardWrapperAdapt" i]',
+      '[class*="doubleCard--" i]',
+      '[class*="Card--doubleCard" i]',
+      '[class*="commonCard--" i]',
+      '[class*="CardV2--" i]',
+      '[class*="itemCard--" i]',
+      '[id^="item_id_"]',
+      '[data-item-id], [data-nid], [data-itemid]',
+      '.J_TItems .item',
+      '[class*="tb-recommend-content-item" i]'
+    ];
+    const cardSet = new Set();
+    for (const sel of TB_CARD_SELS) {
+      let nodes = [];
+      try { nodes = [...document.querySelectorAll(sel)]; } catch (e) { continue; }
+      for (const n of nodes) {
+        if (inPlugin(n)) continue;
+        /* 跳过包含多张子卡片的外层容器 */
+        if (n.querySelector('[class*="doubleCardWrapperAdapt" i], [class*="doubleCard--" i], [class*="commonCard--" i]')) continue;
+        cardSet.add(n);
+      }
+      if (cardSet.size >= 4) break;
+    }
+    let idx = 0;
+    for (const card of cardSet) {
+      const meta = extractTaobaoCardMeta(card, platform.idRe, idx++);
+      consider(meta.id, meta.url, card);
+    }
+
+    /* 终极视觉兜底：若淘宝再次大改版更换全部类名且去掉 <a>，按「≥120px 阿里主图 + ¥价格」反推卡片 */
+    if (!best.size) {
+      const seenCards = new Set();
+      const imgs = [...document.querySelectorAll('img')].filter((i) => {
+        if (inPlugin(i)) return false;
+        const r = i.getBoundingClientRect();
+        if (r.width < 110 || r.height < 110) return false;
+        const s = imgSrc(i);
+        return s && /alicdn|taobaocdn/i.test(s);
+      });
+      imgs.forEach((img, i) => {
+        let cur = img.parentElement;
+        for (let up = 0; up < 6 && cur; up++) {
+          if (cur === document.body || cur === document.documentElement || cur.tagName === 'MAIN') break;
+          const r = cur.getBoundingClientRect();
+          if (r.width > 520 || r.height > 760) break;
+          const bigImgs = [...cur.querySelectorAll('img')].filter((x) => {
+            const xr = x.getBoundingClientRect();
+            return xr.width >= 110 && xr.height >= 110;
+          });
+          if (bigImgs.length > 1) break;
+          const hasPrice = /[¥￥]\s*\d/.test(cur.innerText || '') || !!cur.querySelector('[class*="price" i]');
+          if (hasPrice && r.width >= 140 && r.height >= 180) {
+            if (!seenCards.has(cur)) {
+              seenCards.add(cur);
+              const meta = extractTaobaoCardMeta(cur, platform.idRe, i);
+              consider(meta.id, meta.url, cur);
+            }
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      });
+    }
   }
 
   /* 京东新版搜索页把商品链接换成了 div[data-sku] + JS 跳转，页面里一个

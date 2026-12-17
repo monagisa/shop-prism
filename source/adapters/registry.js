@@ -124,12 +124,16 @@ export const MODULES = [
     mode: "list",
     adapter: "list",
     hosts: [
-      "//s.taobao.com/", "//new-s.taobao.com/",
+      "//s.taobao.com/", "//new-s.taobao.com/", "//endes.taobao.com/", "//ai.taobao.com/",
       "//list.tmall.com/", "//list.tmall.hk/",
+      "https://www.taobao.com/",
       "tmall.com/search.htm", "taobao.com/search.htm",
+      "jiyoujia.com/search.htm", "tmall.hk/search.htm", "liangxinyao.com/search.htm",
       "tmall.com/category.htm", "taobao.com/category.htm",
+      "jiyoujia.com/category.htm", "tmall.hk/category.htm", "liangxinyao.com/category.htm",
       "tmall.com/category-", "taobao.com/category-",
-      ".tmall.com/shop/view_shop.htm?", ".taobao.com/shop/view_shop.htm?"
+      "jiyoujia.com/category-", "tmall.hk/category-", "liangxinyao.com/category-",
+      ".tmall.com/shop/view_shop.htm?", ".taobao.com/shop/view_shop.htm?", ".jiyoujia.com/shop/view_shop.htm?"
     ]
   },
   {
@@ -290,8 +294,8 @@ export const MODULES = [
   },
   {
     name: "tb_shop",
-    mode: "data",
-    adapter: null,
+    mode: "list",
+    adapter: "list",
     hosts: ["tmall.com/search.htm","taobao.com/search.htm","jiyoujia.com/search.htm","tmall.hk/search.htm","liangxinyao.com/search.htm","tmall.com/category.htm","taobao.com/category.htm","jiyoujia.com/category.htm","tmall.hk/category.htm","liangxinyao.com/category.htm","tmall.com/category-","taobao.com/category-","jiyoujia.com/category-","tmall.hk/category-","liangxinyao.com/category-",".tmall.com/shop/view_shop.htm?",".taobao.com/shop/view_shop.htm?",".jiyoujia.com/shop/view_shop.htm?",".tmall.com/?",".taobao.com/?","fliggy.com",".tmall.hk/"]
   },
   {
