@@ -352,19 +352,21 @@ function cardOf(link, idRe, id) {
 
 const inPlugin = (el) => !!(el && el.closest && el.closest('#dts_item, #dts_item_pill, #dts_dialog_mask, #dts_source_mask, #dts_qa_mask, #dts_sku_mask'));
 
-/** 从淘宝/天猫卡片（含 2025/2026 无 <a> 跳转卡 & 直通车推广卡）中提取商品 ID 与链接 */
+/** 从淘宝/天猫卡片（含 2025/2026 首页推荐流、无 <a> 跳转卡 & 直通车推广卡）中提取商品 ID 与链接 */
 function extractTaobaoCardMeta(card, idRe, idx) {
   const links = [];
-  if (card.tagName === 'A' && card.href) links.push(card);
-  card.querySelectorAll('a[href]').forEach((a) => links.push(a));
+  const outerA = card.closest && card.closest('a[href]');
+  if (outerA && !inPlugin(outerA)) links.push(outerA);
+  if (card.tagName === 'A' && card.href && !links.includes(card)) links.push(card);
+  card.querySelectorAll('a[href]').forEach((a) => { if (!links.includes(a)) links.push(a); });
 
   for (const a of links) {
     const m = a.href.match(idRe);
     if (m && m[1]) return { id: m[1], url: a.href.split('#')[0] };
   }
 
-  /* 2025/2026 新版搜索卡常用 id="item_id_1234567890" 或 data-item-id / data-nid / data-id */
-  const idNodes = [card, ...card.querySelectorAll('[id*="item_id_"], [data-item-id], [data-itemid], [data-nid], [data-id], [data-auction-id]')];
+  /* 2025/2026 新版搜索卡 / 首页推荐卡常用 id="item_id_1234567890" 或 data-item-id / data-nid / data-id */
+  const idNodes = [card, ...(outerA ? [outerA] : []), ...card.querySelectorAll('[id*="item_id_"], [data-item-id], [data-itemid], [data-nid], [data-id], [data-auction-id]')];
   for (const n of idNodes) {
     const rawId = n.id || '';
     const im = rawId.match(/item_id_(\d{6,})/i);
@@ -375,7 +377,7 @@ function extractTaobaoCardMeta(card, idRe, idx) {
     }
   }
 
-  /* 直通车/活动跳转链接中若带 id/nid 参数也能捞出 */
+  /* 直通车 / 首页推荐跳转链接中若带 id / nid / itemId 参数也能捞出 */
   for (const a of links) {
     const m = a.href.match(/[?&](?:id|nid|itemId|item_id)=(\d{8,})/i);
     if (m && m[1]) return { id: m[1], url: a.href.split('#')[0] };
@@ -402,8 +404,9 @@ export function scanList(platform = listPlatform()) {
   /* 同一个商品在页面里可能出现多次（导航菜单、推荐位、真正卡片），
      每个 id 只留「字段最全」的那次，避免导航里的空壳把真卡片挤掉。 */
   const best = new Map();
+  const seenImg = new Set();
 
-  const consider = (id, url, card) => {
+  const consider = (id, url, card, opts = {}) => {
     if (!id || !card || inPlugin(card)) return;
     const text = txt(card);
     const it = {
@@ -416,16 +419,20 @@ export function scanList(platform = listPlatform()) {
       shop: pickShop(card, text)
     };
 
-    /* 导航/分类下拉里也有商品链接，但卡片里没有主图也没有价格——那不是商品卡。
-       京东店铺首页是装修图（一张大图 + 若干热区），全站 168 个链接都是分类导航，
-       这条判据能把它们全部挡掉，避免面板显示一堆假商品。 */
+    /* 过滤掉顶部广告横幅小图标/导航热区（既没价格又没标题的纯图标，如百亿补贴栏 4 个小图） */
     if (!it.img && !it.price) return;
+    if (!it.price && (!it.title || it.title.length < 4)) return;
+    /* 视觉兜底按主图去重，避免把已通过 <a> 扫出的同一商品再生成一条 fallbackId 重复记录 */
+    if (opts.dedupeImg && it.img && seenImg.has(it.img)) return;
 
     const score = (it.title ? Math.min(it.title.length, 60) : 0)
       + (it.img ? 40 : 0) + (it.price ? 20 : 0) + (it.sold ? 10 : 0) + (it.shop ? 15 : 0);
 
     const prev = best.get(id);
-    if (!prev || score > prev.score) best.set(id, { ...it, score });
+    if (!prev || score > prev.score) {
+      best.set(id, { ...it, score });
+      if (it.img) seenImg.add(it.img);
+    }
   };
 
   const links = [...document.querySelectorAll('a[href]')]
@@ -436,10 +443,10 @@ export function scanList(platform = listPlatform()) {
     consider(id, a.href.split('#')[0], cardOf(a, platform.idRe, id));
   }
 
-  /* 淘宝/天猫新版搜索页 & 首页 & 店铺页：
-     2025/2026 版搜索卡片常使用 doubleCardWrapperAdapt / commonCard / CardV2 / item_id_
-     并通过 React onClick 或 simba 推广链接跳转，没有标准 item.taobao.com?id= 的 <a>。
-     这里按卡片容器补扫（并过滤掉外层嵌套壳，只扫叶子卡片），再以大主图+价格做最终兜底。 */
+  /* 淘宝/天猫新版搜索页 & 首页推荐流 & 店铺页：
+     2025/2026 版搜索卡片与首页「猜你喜欢/热卖商品」常使用混淆类名 + React onClick / simba 链接，
+     没有标准 item.taobao.com?id= 的 <a>。先按常见卡片类名补扫，再用「≥110px 阿里主图 + ¥价格」
+     视觉几何补扫（不因顶部横幅已有少量商品而跳过，自动按 ID 与主图去重）。 */
   if (platform.key === 'taobao') {
     const TB_CARD_SELS = [
       '[class*="doubleCardWrapperAdapt" i]',
@@ -448,10 +455,13 @@ export function scanList(platform = listPlatform()) {
       '[class*="commonCard--" i]',
       '[class*="CardV2--" i]',
       '[class*="itemCard--" i]',
+      '[class*="tb-pick-content-item" i]',
+      '[class*="tb-pick-item" i]',
+      '[class*="recommend-item" i]',
+      '[class*="tb-recommend-content-item" i]',
       '[id^="item_id_"]',
       '[data-item-id], [data-nid], [data-itemid]',
-      '.J_TItems .item',
-      '[class*="tb-recommend-content-item" i]'
+      '.J_TItems .item'
     ];
     const cardSet = new Set();
     for (const sel of TB_CARD_SELS) {
@@ -460,51 +470,49 @@ export function scanList(platform = listPlatform()) {
       for (const n of nodes) {
         if (inPlugin(n)) continue;
         /* 跳过包含多张子卡片的外层容器 */
-        if (n.querySelector('[class*="doubleCardWrapperAdapt" i], [class*="doubleCard--" i], [class*="commonCard--" i]')) continue;
+        if (n.querySelector('[class*="doubleCardWrapperAdapt" i], [class*="doubleCard--" i], [class*="commonCard--" i], [class*="tb-pick-content-item" i]')) continue;
         cardSet.add(n);
       }
-      if (cardSet.size >= 4) break;
+      if (cardSet.size >= 8) break;
     }
     let idx = 0;
     for (const card of cardSet) {
       const meta = extractTaobaoCardMeta(card, platform.idRe, idx++);
-      consider(meta.id, meta.url, card);
+      consider(meta.id, meta.url, card, { dedupeImg: true });
     }
 
-    /* 终极视觉兜底：若淘宝再次大改版更换全部类名且去掉 <a>，按「≥120px 阿里主图 + ¥价格」反推卡片 */
-    if (!best.size) {
-      const seenCards = new Set();
-      const imgs = [...document.querySelectorAll('img')].filter((i) => {
-        if (inPlugin(i)) return false;
-        const r = i.getBoundingClientRect();
-        if (r.width < 110 || r.height < 110) return false;
-        const s = imgSrc(i);
-        return s && /alicdn|taobaocdn/i.test(s);
-      });
-      imgs.forEach((img, i) => {
-        let cur = img.parentElement;
-        for (let up = 0; up < 6 && cur; up++) {
-          if (cur === document.body || cur === document.documentElement || cur.tagName === 'MAIN') break;
-          const r = cur.getBoundingClientRect();
-          if (r.width > 520 || r.height > 760) break;
-          const bigImgs = [...cur.querySelectorAll('img')].filter((x) => {
-            const xr = x.getBoundingClientRect();
-            return xr.width >= 110 && xr.height >= 110;
-          });
-          if (bigImgs.length > 1) break;
-          const hasPrice = /[¥￥]\s*\d/.test(cur.innerText || '') || !!cur.querySelector('[class*="price" i]');
-          if (hasPrice && r.width >= 140 && r.height >= 180) {
-            if (!seenCards.has(cur)) {
-              seenCards.add(cur);
-              const meta = extractTaobaoCardMeta(cur, platform.idRe, i);
-              consider(meta.id, meta.url, cur);
-            }
-            break;
+    /* 视觉几何补扫：始终按「≥110px 阿里主图 + ¥价格」扫描未命中的商品卡片（兼容任意混淆类名与首页流） */
+    const seenCards = new Set();
+    const imgs = [...document.querySelectorAll('img')].filter((i) => {
+      if (inPlugin(i)) return false;
+      const r = i.getBoundingClientRect();
+      if (r.width < 110 || r.height < 110) return false;
+      const s = imgSrc(i);
+      return s && /alicdn|taobaocdn/i.test(s);
+    });
+    imgs.forEach((img, i) => {
+      let cur = img.parentElement;
+      for (let up = 0; up < 7 && cur; up++) {
+        if (cur === document.body || cur === document.documentElement || cur.tagName === 'MAIN') break;
+        const r = cur.getBoundingClientRect();
+        if (r.width > 520 || r.height > 760) break;
+        const bigImgs = [...cur.querySelectorAll('img')].filter((x) => {
+          const xr = x.getBoundingClientRect();
+          return xr.width >= 110 && xr.height >= 110;
+        });
+        if (bigImgs.length > 1) break;
+        const hasPrice = /[¥￥]\s*\d/.test(cur.innerText || '') || !!cur.querySelector('[class*="price" i]');
+        if (hasPrice && r.width >= 130 && r.height >= 170) {
+          if (!seenCards.has(cur)) {
+            seenCards.add(cur);
+            const meta = extractTaobaoCardMeta(cur, platform.idRe, i);
+            consider(meta.id, meta.url, cur, { dedupeImg: true });
           }
-          cur = cur.parentElement;
+          break;
         }
-      });
-    }
+        cur = cur.parentElement;
+      }
+    });
   }
 
   /* 京东新版搜索页把商品链接换成了 div[data-sku] + JS 跳转，页面里一个

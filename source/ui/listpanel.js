@@ -612,14 +612,15 @@ export function mountListPanel(mod) {
   [1200, 3500, 7000].forEach((ms) => {
     setTimeout(() => {
       if (!document.getElementById(ROOT_ID)) return;
-      if (state.items.length) return;
+      if (state.items.length >= 12) return;
       refresh(root);
     }, ms);
   });
 
-  /* SPA 翻页 / 切排序 / 重新搜索 / 登录后延迟渲染时自动补扫 */
+  /* SPA 翻页 / 切排序 / 重新搜索 / 首页主信息流延迟渲染时自动补扫 */
   let mutTimer = 0;
-  let needAutoScan = () => state.items.length === 0;
+  let autoScans = 0;
+  const needAutoScan = () => autoScans < 6 && state.items.length < 12;
   const startDomWatch = () => {
     if (domObserver) { try { domObserver.disconnect(); } catch (e) {} }
     if (!document.body) return;
@@ -629,8 +630,9 @@ export function mountListPanel(mod) {
       clearTimeout(mutTimer);
       mutTimer = setTimeout(() => {
         if (!document.getElementById(ROOT_ID) || !needAutoScan()) return;
+        autoScans += 1;
         refresh(root);
-      }, 800);
+      }, 900);
     });
     domObserver.observe(document.body, { childList: true, subtree: true });
   };
@@ -646,6 +648,7 @@ export function mountListPanel(mod) {
     }
     if (location.href !== lastHref) {
       lastHref = location.href;
+      autoScans = 0;
       setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root); }, 1000);
       setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root); }, 2600);
     }
