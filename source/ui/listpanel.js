@@ -454,9 +454,11 @@ function renderBody(root) {
         ${vis.map(({ it, idx }) => {
           const k = itemKey(it, idx);
           const on = state.checked.has(k);
+          const src = it.img || it.rawImg || '';
+          const fb = it.rawImg && it.rawImg !== src ? it.rawImg : '';
           return `
           <div class="spl-wcard ${on ? 'on' : ''}" data-wall-id="${esc(k)}" title="${esc(it.title)}">
-            <img src="${esc(it.img)}" referrerpolicy="no-referrer" loading="lazy" alt="" />
+            ${src ? `<img src="${esc(src)}" data-fallback="${esc(fb)}" referrerpolicy="no-referrer" loading="lazy" alt="" />` : '<div style="aspect-ratio:1/1;background:#f1f5f9"></div>'}
             <span class="spl-wcard-rank">#${idx + 1}</span>
             <span class="spl-wcard-ck"></span>
             <div class="spl-wcard-ft">
@@ -474,11 +476,13 @@ function renderBody(root) {
   box.innerHTML = vis.map(({ it, idx }) => {
     const k = itemKey(it, idx);
     const on = state.checked.has(k);
+    const src = it.img || it.rawImg || '';
+    const fb = it.rawImg && it.rawImg !== src ? it.rawImg : '';
     return `
     <div class="spl-row ${on ? 'on' : ''} ${hitSet.has(idx) ? 'hit' : ''}" data-i="${idx}" data-id="${esc(k)}">
       <button type="button" class="spl-ck ${on ? 'on' : ''}" role="checkbox" aria-checked="${on ? 'true' : 'false'}" data-ck="${esc(k)}" title="选中/取消选中"></button>
       <span class="spl-rank-num">${idx + 1}</span>
-      <img class="spl-thumb" src="${esc(it.img)}" referrerpolicy="no-referrer" loading="lazy" data-img="${idx}" />
+      ${src ? `<img class="spl-thumb" src="${esc(src)}" data-fallback="${esc(fb)}" referrerpolicy="no-referrer" loading="lazy" data-img="${idx}" />` : '<span class="spl-thumb" style="display:inline-block"></span>'}
       <div class="spl-main">
         <div class="spl-name" data-open="${esc(it.url)}" title="${esc(it.title)}">${esc(it.title || '(无标题)')}</div>
         <div class="spl-meta">
@@ -670,6 +674,17 @@ export function mountListPanel(mod) {
     const hit = root.querySelector('.spl-row.hit');
     if (hit) hit.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
+
+  /* 缩略图加载失败时自动回退到页面原始 rawImg（避免原图归一化在个别图床上 404 显示裂图） */
+  root.addEventListener('error', (ev) => {
+    const el = ev.target;
+    if (!el || el.tagName !== 'IMG') return;
+    const fb = el.getAttribute('data-fallback');
+    if (fb && el.src !== fb) {
+      el.removeAttribute('data-fallback');
+      el.src = fb;
+    }
+  }, true);
 
   root.addEventListener('click', async (ev) => {
     const t = ev.target;

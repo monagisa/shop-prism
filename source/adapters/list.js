@@ -133,16 +133,58 @@ function normalizeImg(u) {
   return t;
 }
 
-/** 卡片里最大的那张图才是主图，其余是图标 / 店铺 logo / 活动角标 */
-function pickImg(card, picHost) {
-  const cands = [...card.querySelectorAll('img')]
-    .map((i) => {
-      const r = i.getBoundingClientRect();
-      return { src: imgSrc(i), w: r.width, h: r.height };
-    })
-    .filter((x) => x.src && x.w >= 40 && x.h >= 40);
+/** 从元素提取 CSS background-image URL（淘宝首页猜你喜欢/热卖流常把主图写在 div 背景图里） */
+function bgImgSrc(el) {
+  if (!el || el.nodeType !== 1) return '';
+  let bg = (el.style && el.style.backgroundImage) || '';
+  if (!bg || bg === 'none') {
+    try { bg = getComputedStyle(el).backgroundImage || ''; } catch (e) { bg = ''; }
+  }
+  if (!bg || bg === 'none' || !bg.includes('url(')) return '';
+  const m = bg.match(/url\(\s*["']?([^"')]+)["']?\s*\)/i);
+  const u = m ? m[1].trim() : '';
+  return u && !/^data:image\//i.test(u) ? u : '';
+}
 
-  if (!cands.length) return '';
+const httpsUrl = (u) => {
+  const s = String(u || '').trim();
+  if (!s) return '';
+  return s.startsWith('//') ? 'https:' + s : s;
+};
+
+/** 卡片里最大的那张图才是主图（同时兼容 <img>、<picture>、以及 CSS background-image） */
+function pickImgPair(card, picHost) {
+  const cands = [];
+  const push = (raw, w, h) => {
+    const src = httpsUrl(raw);
+    if (!src || /^data:image\//i.test(src)) return;
+    if (w < 40 || h < 40) return;
+    cands.push({ src, w, h });
+  };
+
+  card.querySelectorAll('img').forEach((i) => {
+    const r = i.getBoundingClientRect();
+    let src = imgSrc(i);
+    if (!src && i.parentElement && i.parentElement.tagName === 'PICTURE') {
+      const so = i.parentElement.querySelector('source[srcset]');
+      if (so) src = String(so.getAttribute('srcset') || '').split(',')[0].trim().split(/\s+/)[0];
+    }
+    const w = r.width || i.naturalWidth || Number(i.getAttribute('width')) || 0;
+    const h = r.height || i.naturalHeight || Number(i.getAttribute('height')) || 0;
+    push(src, w, h);
+  });
+
+  /* 扫描卡片自身及内部容器的 background-image（兼容淘宝首页/推荐流无 <img> 卡片） */
+  const bgNodes = [card, ...card.querySelectorAll('div, a, span, figure, section, i')];
+  for (let idx = 0; idx < bgNodes.length && idx < 40; idx++) {
+    const el = bgNodes[idx];
+    const r = el.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) continue;
+    const bg = bgImgSrc(el);
+    if (bg) push(bg, r.width, r.height);
+  }
+
+  if (!cands.length) return { img: '', rawImg: '' };
   /* 图床匹配的优先，再按面积排序——避免抓到 120×120 的店铺头像 */
   cands.sort((a, b) => {
     const pa = picHost && picHost.test(a.src) ? 1 : 0;
@@ -150,7 +192,13 @@ function pickImg(card, picHost) {
     if (pa !== pb) return pb - pa;
     return b.w * b.h - a.w * a.h;
   });
-  return normalizeImg(cands[0].src);
+  const rawImg = cands[0].src;
+  const img = normalizeImg(rawImg) || rawImg;
+  return { img, rawImg };
+}
+
+function pickImg(card, picHost) {
+  return pickImgPair(card, picHost).img;
 }
 
 /**
@@ -409,10 +457,12 @@ export function scanList(platform = listPlatform()) {
   const consider = (id, url, card, opts = {}) => {
     if (!id || !card || inPlugin(card)) return;
     const text = txt(card);
+    const { img, rawImg } = pickImgPair(card, platform.picHost);
     const it = {
       id,
       url,
-      img: pickImg(card, platform.picHost),
+      img,
+      rawImg,
       title: pickTitle(card, text),
       price: pickPrice(card, text),
       sold: pickSold(text),
@@ -481,17 +531,26 @@ export function scanList(platform = listPlatform()) {
       consider(meta.id, meta.url, card, { dedupeImg: true });
     }
 
-    /* 视觉几何补扫：始终按「≥110px 阿里主图 + ¥价格」扫描未命中的商品卡片（兼容任意混淆类名与首页流） */
+    /* 视觉几何补扫：始终按「≥110px 阿里主图（含 <img> 与 background-image）+ ¥价格」扫描未命中的商品卡片 */
     const seenCards = new Set();
-    const imgs = [...document.querySelectorAll('img')].filter((i) => {
-      if (inPlugin(i)) return false;
+    const mediaEls = [];
+    document.querySelectorAll('img').forEach((i) => {
+      if (inPlugin(i)) return;
       const r = i.getBoundingClientRect();
-      if (r.width < 110 || r.height < 110) return false;
+      if (r.width < 110 || r.height < 110) return;
       const s = imgSrc(i);
-      return s && /alicdn|taobaocdn/i.test(s);
+      if (s && /alicdn|taobaocdn/i.test(s)) mediaEls.push(i);
     });
-    imgs.forEach((img, i) => {
-      let cur = img.parentElement;
+    document.querySelectorAll('[style*="background-image"], [class*="img" i], [class*="pic" i], [class*="cover" i]').forEach((el) => {
+      if (inPlugin(el) || el.tagName === 'IMG') return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 110 || r.height < 110 || r.width > 520 || r.height > 520) return;
+      const bg = bgImgSrc(el);
+      if (bg && /alicdn|taobaocdn/i.test(bg)) mediaEls.push(el);
+    });
+
+    mediaEls.forEach((mediaEl, i) => {
+      let cur = mediaEl.parentElement;
       for (let up = 0; up < 7 && cur; up++) {
         if (cur === document.body || cur === document.documentElement || cur.tagName === 'MAIN') break;
         const r = cur.getBoundingClientRect();
