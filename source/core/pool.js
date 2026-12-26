@@ -111,11 +111,13 @@ export function itemKeyOf(platform, itemId, url) {
   return `${p}:${String(url || '').split('#')[0].slice(0, 120)}`;
 }
 
-export function shopKeyOf(platform, shopName, shopUrl) {
+export function shopKeyOf(platform, shopName, shopUrl, shopId) {
   const p = String(platform || 'web').trim().toLowerCase();
   const nm = String(shopName || '').trim();
   const u = String(shopUrl || '').trim().replace(/\/+$/, '');
-  return `${p}:${nm || u}`;
+  const id = String(shopId || '').trim();
+  const ident = nm || u || (id ? `id:${id}` : '');
+  return ident ? `${p}:${ident}` : '';
 }
 
 /* ---------------- 商品选品池 ---------------- */
@@ -188,23 +190,40 @@ export async function listWatchShops() {
   return Array.isArray(arr) ? arr : [];
 }
 
-export async function isShopWatched(platform, shopName, shopUrl) {
-  const key = shopKeyOf(platform, shopName, shopUrl);
+function matchShopEntry(x, { key, platform, shopName, shopUrl, shopId }) {
+  if (!x) return false;
+  if (key && x.key === key) return true;
+  const p = String(platform || '').trim().toLowerCase();
+  const xp = String(x.platform || '').trim().toLowerCase();
+  if (p && xp && p !== xp) return false;
+  const id = String(shopId || '').trim();
+  if (id && x.shopId && String(x.shopId).trim() === id) return true;
+  const nm = String(shopName || '').trim();
+  if (nm && x.shopName && String(x.shopName).trim() === nm) return true;
+  const u = String(shopUrl || '').trim().replace(/\/+$/, '');
+  if (u && x.shopUrl && String(x.shopUrl).trim().replace(/\/+$/, '') === u) return true;
+  return false;
+}
+
+export async function isShopWatched(platform, shopName, shopUrl, shopId) {
+  const key = shopKeyOf(platform, shopName, shopUrl, shopId);
+  if (!key) return false;
   const arr = await listWatchShops();
-  return arr.some((x) => x.key === key);
+  return arr.some((x) => matchShopEntry(x, { key, platform, shopName, shopUrl, shopId }));
 }
 
 export async function saveWatchShop(raw) {
-  const key = raw.key || shopKeyOf(raw.platform, raw.shopName, raw.shopUrl);
+  const key = raw.key || shopKeyOf(raw.platform, raw.shopName, raw.shopUrl, raw.shopId);
+  if (!key) return { added: false, entry: null, total: (await listWatchShops()).length };
   const arr = await listWatchShops();
   const now = Date.now();
-  const idx = arr.findIndex((x) => x.key === key);
+  const idx = arr.findIndex((x) => matchShopEntry(x, { key, platform: raw.platform, shopName: raw.shopName, shopUrl: raw.shopUrl, shopId: raw.shopId }));
   const existing = idx >= 0 ? arr[idx] : null;
 
   const entry = {
-    key,
+    key: (existing && existing.key) || key,
     platform: String(raw.platform || (existing && existing.platform) || ''),
-    shopName: String(raw.shopName || (existing && existing.shopName) || '未命名店铺'),
+    shopName: String(raw.shopName || (existing && existing.shopName) || (raw.shopId ? `店铺 ${raw.shopId}` : '未命名店铺')),
     shopId: String(raw.shopId || (existing && existing.shopId) || ''),
     shopUrl: String(raw.shopUrl || (existing && existing.shopUrl) || ''),
     overallScore: String(raw.overallScore || (existing && existing.overallScore) || ''),
@@ -220,8 +239,17 @@ export async function saveWatchShop(raw) {
   return { added: idx < 0, entry, total: Math.min(arr.length, MAX_SHOPS) };
 }
 
-export async function removeWatchShop(key) {
-  const arr = (await listWatchShops()).filter((x) => x.key !== key);
+export async function removeWatchShop(keyOrInfo) {
+  const info = typeof keyOrInfo === 'string'
+    ? { key: keyOrInfo }
+    : {
+      key: (keyOrInfo && keyOrInfo.key) || shopKeyOf(keyOrInfo && keyOrInfo.platform, keyOrInfo && keyOrInfo.shopName, keyOrInfo && keyOrInfo.shopUrl, keyOrInfo && keyOrInfo.shopId),
+      platform: keyOrInfo && keyOrInfo.platform,
+      shopName: keyOrInfo && keyOrInfo.shopName,
+      shopUrl: keyOrInfo && keyOrInfo.shopUrl,
+      shopId: keyOrInfo && keyOrInfo.shopId
+    };
+  const arr = (await listWatchShops()).filter((x) => !matchShopEntry(x, info));
   await setStore(KEY_SHOPS, arr);
   return arr.length;
 }

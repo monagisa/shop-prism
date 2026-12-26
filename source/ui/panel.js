@@ -6,7 +6,10 @@ import { toast, addPreZero, safeName, callBackground } from '../core/util.js';
 import { downloadFiles, downloadText } from '../core/downloader.js';
 import { downloadMultiSheetXlsx } from '../core/xlsx.js';
 import { stitchDetailImages } from '../core/stitch.js';
-import { savePoolItem, isInPool, saveWatchShop, isShopWatched, recordVisit } from '../core/pool.js';
+import {
+  savePoolItem, removePoolItem, isInPool, itemKeyOf,
+  saveWatchShop, removeWatchShop, isShopWatched, recordVisit
+} from '../core/pool.js';
 import { openTaskModal } from './modal.js';
 import { openPreview } from './preview.js';
 
@@ -220,6 +223,20 @@ export async function mountPanel(adapter) {
     return false;
   };
 
+  /* 统一提取当前商品页店铺信息（兼容 DOM / storeCard / sellerNick / shopId） */
+  function resolveShopInfo(d) {
+    const item = d || {};
+    const ex = item.extra || {};
+    const card = ex.storeCard || {};
+    return {
+      platform: String(item.platform || (adapter && adapter.label) || '').trim(),
+      shopName: String(card.shopName || item.shopName || ex.sellerNick || '').trim(),
+      shopId: String(ex.shopId || '').trim(),
+      shopUrl: String(card.shopUrl || ex.shopUrl || '').trim(),
+      overallScore: String(card.overallScore || card.starNum || '').trim()
+    };
+  }
+
   /* 打开「商品评价」大弹窗（原版形态：覆盖在商品页上的大浮层，4 个标签页） */
   async function openRatesPage() {
     if (!guardExtAlive()) return;
@@ -359,6 +376,13 @@ export async function mountPanel(adapter) {
       }
 
       case 'save-pool': {
+        if (state.inPool) {
+          const left = await removePoolItem(itemKeyOf(d.platform, d.itemId, d.url));
+          state.inPool = false;
+          render();
+          toast(`已移出选品池（剩余 ${left} 款）`, 'info', 1800);
+          return;
+        }
         const res = await savePoolItem(d);
         state.inPool = true;
         render();
@@ -367,15 +391,19 @@ export async function mountPanel(adapter) {
       }
 
       case 'watch-shop': {
-        if (!d.shopName && !ex.shopUrl) { toast('当前页未获取到店铺信息', 'warning', 1600); return; }
-        const card = ex.storeCard || {};
-        const res = await saveWatchShop({
-          platform: d.platform || '',
-          shopName: card.shopName || d.shopName || '',
-          shopId: ex.shopId || '',
-          shopUrl: card.shopUrl || ex.shopUrl || '',
-          overallScore: card.overallScore || card.starNum || ''
-        });
+        const shop = resolveShopInfo(d);
+        if (!shop.shopName && !shop.shopUrl && !shop.shopId) {
+          toast('当前页未获取到店铺信息', 'warning', 1800);
+          return;
+        }
+        if (state.shopWatched) {
+          const left = await removeWatchShop(shop);
+          state.shopWatched = false;
+          render();
+          toast(`已取消关注店铺（剩余 ${left} 家）`, 'info', 1800);
+          return;
+        }
+        const res = await saveWatchShop(shop);
         state.shopWatched = true;
         render();
         toast(res.added ? `已关注店铺（共 ${res.total} 家）` : '已更新该店铺关注信息', 'success', 1800);
@@ -611,7 +639,12 @@ export async function mountPanel(adapter) {
                     : it.k === 'watch-shop' && state.shopWatched
                       ? '已关注'
                       : it.label;
-                  return `<span class="tool ${isOn ? 'is-on' : ''}" data-tool="${it.k}" title="${esc(it.label)}">${lbl}</span>`;
+                  const tip = it.k === 'save-pool' && state.inPool
+                    ? '点击移出选品池'
+                    : it.k === 'watch-shop' && state.shopWatched
+                      ? '点击取消关注店铺'
+                      : it.label;
+                  return `<span class="tool ${isOn ? 'is-on' : ''}" data-tool="${it.k}" title="${esc(tip)}">${lbl}</span>`;
                 }).join('')}
               </div>
             </div>`).join('')}
@@ -737,10 +770,10 @@ export async function mountPanel(adapter) {
 
       /* 后台同步选品池状态与浏览历史快照（绝不阻塞面板渲染） */
       if (data && (data.itemId || data.title)) {
-        const ex0 = data.extra || {};
+        const shopInfo = resolveShopInfo(data);
         Promise.all([
           isInPool(data.platform, data.itemId, data.url),
-          isShopWatched(data.platform, data.shopName, ex0.shopUrl),
+          isShopWatched(shopInfo.platform, shopInfo.shopName, shopInfo.shopUrl, shopInfo.shopId),
           recordVisit(data)
         ]).then(([inP, inS, rec]) => {
           state.inPool = !!inP;
