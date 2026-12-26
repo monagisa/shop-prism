@@ -207,8 +207,22 @@ export async function mountPanel(adapter) {
     return [...new Set(words)];
   }
 
+  const isExtAlive = () => {
+    try {
+      return !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && typeof chrome.runtime.getURL === 'function');
+    } catch (e) {
+      return false;
+    }
+  };
+  const guardExtAlive = () => {
+    if (isExtAlive()) return true;
+    toast('扩展刚刚重新加载，请按 F5 刷新当前商品页后再操作', 'warning', 3600);
+    return false;
+  };
+
   /* 打开「商品评价」大弹窗（原版形态：覆盖在商品页上的大浮层，4 个标签页） */
   async function openRatesPage() {
+    if (!guardExtAlive()) return;
     const OLD = document.getElementById('dts_rates_mask');
     if (OLD) OLD.remove();
 
@@ -217,14 +231,25 @@ export async function mountPanel(adapter) {
       const r = await callBackground('GetCurrentTab');
       tabId = (r && r.data && r.data.id) || 0;
     } catch (e) {
-      void e;
+      if (!isExtAlive()) {
+        guardExtAlive();
+        return;
+      }
+    }
+
+    let frameSrc = '';
+    try {
+      frameSrc = `${chrome.runtime.getURL('page/rates.html')}${tabId ? `?tabId=${tabId}` : ''}`;
+    } catch (e) {
+      guardExtAlive();
+      return;
     }
 
     const mask = document.createElement('div');
     mask.id = 'dts_rates_mask';
     mask.innerHTML = `
       <div class="dts-rt-box">
-        <iframe class="dts-rt-frame" src="${chrome.runtime.getURL('page/rates.html')}${tabId ? `?tabId=${tabId}` : ''}" frameborder="0"></iframe>
+        <iframe class="dts-rt-frame" src="${frameSrc}" frameborder="0"></iframe>
       </div>`;
     document.body.appendChild(mask);
 
@@ -251,6 +276,7 @@ export async function mountPanel(adapter) {
   }
 
   async function handleTool(k, el) {
+    if (!guardExtAlive()) return;
     const d = state.data || {};
     const ex = d.extra || {};
     const copy = (txt, msg) => navigator.clipboard
