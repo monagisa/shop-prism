@@ -400,6 +400,16 @@ function cardOf(link, idRe, id) {
 
 const inPlugin = (el) => !!(el && el.closest && el.closest('#dts_item, #dts_item_pill, #dts_dialog_mask, #dts_source_mask, #dts_qa_mask, #dts_sku_mask'));
 
+function hashStr(s) {
+  let h = 2166136261;
+  const str = String(s || '');
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
 /** 从淘宝/天猫卡片（含 2025/2026 首页推荐流、无 <a> 跳转卡 & 直通车推广卡）中提取商品 ID 与链接 */
 function extractTaobaoCardMeta(card, idRe, idx) {
   const links = [];
@@ -431,11 +441,12 @@ function extractTaobaoCardMeta(card, idRe, idx) {
     if (m && m[1]) return { id: m[1], url: a.href.split('#')[0] };
   }
 
-  /* 兜底：推广卡 / 纯 JS 跳转卡没有明文 ID 时，用主图特征码做稳定去重键 */
+  /* 兜底：推广卡 / 纯 JS 跳转卡没有明文 ID 时，优先用主图特征码，其次用标题+价格内容哈希做稳定去重键（滚动复用 DOM 时不会漂移） */
   const firstLink = links.find((a) => /^https?:\/\//i.test(a.href) && !/javascript:/i.test(a.href));
   const img = pickImg(card, /alicdn|taobaocdn/i);
   const hashM = img && img.match(/(O1CN01[A-Za-z0-9]{8,}|TB\d[A-Za-z0-9]{8,})/);
-  const fallbackId = hashM ? hashM[1].slice(0, 18) : `tb_${idx + 1}`;
+  const sig = img || `${pickTitle(card, txt(card))}|${pickPrice(card, txt(card))}`;
+  const fallbackId = hashM ? hashM[1].slice(0, 18) : (sig && sig !== '|' ? `tb_${hashStr(sig)}` : `tb_${idx + 1}`);
   return {
     id: fallbackId,
     url: (firstLink && firstLink.href.split('#')[0]) || location.href

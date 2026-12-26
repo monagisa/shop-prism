@@ -171,6 +171,7 @@ let state = { items: [], checked: new Set(), platform: null, tab: 'list', q: '',
 let currentMod = null;
 let hrefWatchTimer = 0;
 let domObserver = null;
+let scrollHandler = null;
 
 const esc = (s) => String(s == null ? '' : s)
   .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -307,7 +308,7 @@ function expand() {
   const root = document.getElementById(ROOT_ID);
   if (root) {
     root.hidden = false;
-    refresh(root);
+    refresh(root, { merge: true, forceRender: true });
     return;
   }
   if (currentMod) mountListPanel(currentMod);
@@ -523,25 +524,104 @@ function updateBar(root) {
   }
 }
 
-function refresh(root) {
+const MAX_ACCUM_ITEMS = 1000;
+
+function mergeScannedItems(prevItems, nextItems) {
+  const merged = prevItems.slice();
+  const byKey = new Map();
+  const byImg = new Map();
+  const byTitlePrice = new Map();
+
+  const indexOf = (it, i) => {
+    const k = itemKey(it, i);
+    byKey.set(k, i);
+    if (it.img) byImg.set(it.img, i);
+    if (it.title && it.price) byTitlePrice.set(`${it.title}|${it.price}`, i);
+  };
+  merged.forEach(indexOf);
+
+  let added = 0;
+  let updated = 0;
+
+  for (let i = 0; i < nextItems.length; i++) {
+    const it = nextItems[i];
+    const k = itemKey(it, i);
+    const tp = it.title && it.price ? `${it.title}|${it.price}` : '';
+    let hitIdx = byKey.has(k) ? byKey.get(k) : undefined;
+    if (hitIdx === undefined && it.img && byImg.has(it.img)) hitIdx = byImg.get(it.img);
+    if (hitIdx === undefined && tp && byTitlePrice.has(tp)) hitIdx = byTitlePrice.get(tp);
+
+    if (hitIdx !== undefined) {
+      const old = merged[hitIdx];
+      let dirty = false;
+      /* 若旧记录是临时 tb_ 键而新扫描拿到真实数字 ID，平滑升级并迁移勾选态 */
+      const oldKey = itemKey(old, hitIdx);
+      if (/^tb_/.test(old.id || '') && /^\d{6,}$/.test(it.id || '')) {
+        old.id = it.id;
+        if (state.checked.has(oldKey)) {
+          state.checked.delete(oldKey);
+          state.checked.add(itemKey(old, hitIdx));
+        }
+        dirty = true;
+      }
+      if (!old.img && it.img) { old.img = it.img; dirty = true; }
+      if (!old.rawImg && it.rawImg) { old.rawImg = it.rawImg; dirty = true; }
+      if ((!old.title || old.title.length < 4) && it.title) { old.title = it.title; dirty = true; }
+      if (!old.price && it.price) { old.price = it.price; dirty = true; }
+      if (!old.sold && it.sold) { old.sold = it.sold; dirty = true; }
+      if (!old.shop && it.shop) { old.shop = it.shop; dirty = true; }
+      if ((old.url === location.href || !old.url) && it.url && it.url !== location.href) { old.url = it.url; dirty = true; }
+      if (dirty) {
+        indexOf(old, hitIdx);
+        updated += 1;
+      }
+    } else if (merged.length < MAX_ACCUM_ITEMS) {
+      const ni = merged.length;
+      merged.push(it);
+      indexOf(it, ni);
+      added += 1;
+    }
+  }
+
+  return { items: merged, added, updated };
+}
+
+function refresh(root, opts = {}) {
+  const merge = !!opts.merge;
+  const forceRender = !!opts.forceRender;
   const r = scanList();
-  state.platform = r.platform;
-  state.items = r.items;
-  /* 保留仍然在当前页的已选商品 ID，避免滚动补扫或收起展开时丢失勾选 */
-  const nextKeys = new Set(r.items.map((it, idx) => itemKey(it, idx)));
-  const kept = new Set();
-  state.checked.forEach((k) => { if (nextKeys.has(k)) kept.add(k); });
-  state.checked = kept;
+  state.platform = r.platform || state.platform;
+
+  let changed = true;
+  if (merge && state.items.length) {
+    const res = mergeScannedItems(state.items, r.items);
+    state.items = res.items;
+    changed = res.added > 0 || res.updated > 0;
+  } else {
+    state.items = r.items;
+    /* 保留仍然在当前页的已选商品 ID，避免重置扫描时丢失仍在页内的勾选 */
+    const nextKeys = new Set(r.items.map((it, idx) => itemKey(it, idx)));
+    const kept = new Set();
+    state.checked.forEach((k) => { if (nextKeys.has(k)) kept.add(k); });
+    state.checked = kept;
+  }
 
   const pill = root.querySelector('.spl-pill');
   if (pill) {
-    pill.textContent = r.platform
-      ? `${r.platform.name} · ${r.items.length}`
-      : `${r.items.length} 条`;
+    pill.textContent = state.platform
+      ? `${state.platform.name} · ${state.items.length}`
+      : `${state.items.length} 条`;
   }
-  renderBody(root);
-  updateBar(root);
   syncPill();
+
+  /* 面板收起或无新增/变更时跳过 DOM 重绘，保持滚动流畅且不打断面板内滚动位置 */
+  if (root.hidden || (!changed && !forceRender)) return;
+
+  const bodyEl = root.querySelector('.spl-body');
+  const prevScrollTop = bodyEl ? bodyEl.scrollTop : 0;
+  renderBody(root);
+  if (bodyEl && merge && prevScrollTop > 0) bodyEl.scrollTop = prevScrollTop;
+  updateBar(root);
 }
 
 function csvOf(items) {
@@ -606,37 +686,55 @@ export function mountListPanel(mod) {
     </div>
     <div class="spl-body"></div>
     <div class="spl-foot">
-      <span>仅扫描当前已渲染商品 · 滚动后点刷新补扫</span>
+      <span>向下滑动自动增量采集 · 右上角可重置重扫</span>
       <span>ShopPrism</span>
     </div>`;
   document.documentElement.appendChild(root);
 
-  refresh(root);
+  refresh(root, { forceRender: true });
 
-  [1200, 3500, 7000].forEach((ms) => {
+  /* 节流增量补扫：供首屏延迟渲染、滚动加载更多、DOM 新增商品共用 */
+  let scanTimer = 0;
+  let lastScanAt = 0;
+  const scheduleIncrementalScan = (delay = 600) => {
+    clearTimeout(scanTimer);
+    const wait = Math.max(delay, 900 - (Date.now() - lastScanAt));
+    scanTimer = setTimeout(() => {
+      if (!document.getElementById(ROOT_ID)) return;
+      lastScanAt = Date.now();
+      refresh(root, { merge: true });
+    }, wait);
+  };
+
+  [1200, 3200, 6500].forEach((ms) => {
     setTimeout(() => {
       if (!document.getElementById(ROOT_ID)) return;
-      if (state.items.length >= 12) return;
-      refresh(root);
+      refresh(root, { merge: true });
     }, ms);
   });
 
-  /* SPA 翻页 / 切排序 / 重新搜索 / 首页主信息流延迟渲染时自动补扫 */
-  let mutTimer = 0;
-  let autoScans = 0;
-  const needAutoScan = () => autoScans < 6 && state.items.length < 12;
+  /* 无限滚动主页 / 瀑布流（淘宝首页、1688、拼多多等）：向下滑动自动增量补扫新出现的商品 */
+  if (scrollHandler) window.removeEventListener('scroll', scrollHandler, true);
+  scrollHandler = (ev) => {
+    if (!document.getElementById(ROOT_ID)) {
+      window.removeEventListener('scroll', scrollHandler, true);
+      return;
+    }
+    /* 忽略面板自身内部滚动 */
+    if (ev && ev.target && ev.target.closest && ev.target.closest(`#${ROOT_ID}`)) return;
+    scheduleIncrementalScan(450);
+  };
+  window.addEventListener('scroll', scrollHandler, { passive: true, capture: true });
+
+  /* 监听页面新增商品 DOM（无限滚动追加、虚拟列表替换、异步渲染均会自动增量收入） */
   const startDomWatch = () => {
     if (domObserver) { try { domObserver.disconnect(); } catch (e) {} }
     if (!document.body) return;
-    domObserver = new MutationObserver(() => {
+    domObserver = new MutationObserver((mutations) => {
       if (!document.getElementById(ROOT_ID)) { domObserver.disconnect(); return; }
-      if (!needAutoScan()) return;
-      clearTimeout(mutTimer);
-      mutTimer = setTimeout(() => {
-        if (!document.getElementById(ROOT_ID) || !needAutoScan()) return;
-        autoScans += 1;
-        refresh(root);
-      }, 900);
+      const hasAdded = mutations.some((m) => m.addedNodes && m.addedNodes.length > 0);
+      if (!hasAdded) return;
+      scheduleIncrementalScan(700);
     });
     domObserver.observe(document.body, { childList: true, subtree: true });
   };
@@ -648,13 +746,14 @@ export function mountListPanel(mod) {
     if (!document.getElementById(ROOT_ID)) {
       clearInterval(hrefWatchTimer);
       if (domObserver) { try { domObserver.disconnect(); } catch (e) {} }
+      if (scrollHandler) window.removeEventListener('scroll', scrollHandler, true);
       return;
     }
     if (location.href !== lastHref) {
       lastHref = location.href;
-      autoScans = 0;
-      setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root); }, 1000);
-      setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root); }, 2600);
+      /* URL 变化（翻页/换词/切类目）时先清旧重扫，随后继续增量采集 */
+      setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root, { merge: false, forceRender: true }); }, 900);
+      setTimeout(() => { if (document.getElementById(ROOT_ID)) refresh(root, { merge: true }); }, 2500);
     }
   }, 1500);
 
@@ -733,7 +832,7 @@ export function mountListPanel(mod) {
     }
 
     if (t.closest('[data-act="close"]')) { collapse(root); return; }
-    if (t.closest('[data-act="refresh"]')) { refresh(root); tip(`已重新扫描：${state.items.length} 个商品`); return; }
+    if (t.closest('[data-act="refresh"]')) { refresh(root, { merge: false, forceRender: true }); tip(`已重新扫描：${state.items.length} 个商品`); return; }
 
     const openNode = t.closest('[data-open]');
     if (openNode) {
