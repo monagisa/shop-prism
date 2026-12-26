@@ -136,6 +136,24 @@ function renderItems() {
     </div>`;
 }
 
+function goodsOfShop(shop) {
+  const sn = String(shop.shopName || '').trim();
+  const su = String(shop.shopUrl || '').trim().replace(/\/+$/, '');
+  const sp = String(shop.platform || '').trim().toLowerCase();
+  const match = (x) => {
+    if (!x) return false;
+    const xp = String(x.platform || '').trim().toLowerCase();
+    if (sp && xp && sp !== xp) return false;
+    if (sn && String(x.shopName || '').trim() === sn) return true;
+    if (su && String(x.shopUrl || '').trim().replace(/\/+$/, '') === su) return true;
+    return false;
+  };
+  const saved = state.items.filter(match);
+  const savedKeys = new Set(saved.map((x) => x.key));
+  const visited = state.history.filter((h) => match(h) && !savedKeys.has(h.key));
+  return { saved, visited, all: [...saved, ...visited] };
+}
+
 function renderShops() {
   const q = state.q.trim().toLowerCase();
   const list = q
@@ -144,26 +162,44 @@ function renderShops() {
 
   const box = $('#shops-box');
   if (!list.length) {
-    box.innerHTML = `<div class="empty"><b>还没有关注的重点店铺</b><br>在任意商品详情页工具箱点击「关注店铺」，即可将竞品核心店铺收入此处随时回访。</div>`;
+    box.innerHTML = `<div class="empty"><b>还没有收藏的店铺</b><br>在任意商品详情页工具箱点击「收藏店铺」，即可将竞品店铺收入此处，并自动聚合你收藏或浏览过的同店商品。</div>`;
     return;
   }
 
   box.innerHTML = `
     <div class="shop-grid">
-      ${list.map((s) => `
+      ${list.map((s) => {
+        const g = goodsOfShop(s);
+        const statParts = [];
+        if (s.overallScore) statParts.push(`评分 ${esc(s.overallScore)}`);
+        if (g.saved.length) statParts.push(`入池 ${g.saved.length} 款`);
+        if (g.all.length > g.saved.length) statParts.push(`浏览 ${g.all.length} 款`);
+        statParts.push(`收藏于 ${fmtTime(s.addedAt)}`);
+        return `
         <div class="shop-card">
           <div class="shop-top">
             <b title="${esc(s.shopName)}">${esc(s.shopName)}</b>
             <span class="plat-tag">${esc(s.platform || '店铺')}</span>
           </div>
-          <div class="shop-meta">
-            ${s.overallScore ? `综合评分 ${esc(s.overallScore)} · ` : ''}关注于 ${fmtTime(s.addedAt)}
-          </div>
+          <div class="shop-meta">${statParts.join(' · ')}</div>
+          ${g.all.length ? `
+            <div class="shop-goods">
+              ${g.all.slice(0, 4).map((it) => {
+                const p = it.price || (it.snapshots && it.snapshots.length ? it.snapshots[it.snapshots.length - 1].price : '');
+                return `
+                  <a class="shop-good" href="${esc(it.url || '#')}" target="_blank" rel="noreferrer" title="${esc(it.title || '')}">
+                    ${it.image ? `<img src="${esc(it.image)}" loading="lazy" alt="" />` : ''}
+                    <span class="shop-good-t">${esc(it.title || '(无标题)')}</span>
+                    ${p ? `<span class="shop-good-p">${esc(fmtPrice(p))}</span>` : ''}
+                  </a>`;
+              }).join('')}
+            </div>` : ''}
           <div class="shop-ops">
             ${s.shopUrl ? `<a class="sp-btn sp-btn--secondary sp-btn--sm" href="${esc(s.shopUrl)}" target="_blank" rel="noreferrer">打开店铺 ↗</a>` : ''}
-            <button class="sp-btn sp-btn--ghost sp-btn--sm" data-del-shop="${esc(s.key)}">取消关注</button>
+            <button class="sp-btn sp-btn--ghost sp-btn--sm" data-del-shop="${esc(s.key)}">取消收藏</button>
           </div>
-        </div>`).join('')}
+        </div>`;
+      }).join('')}
     </div>`;
 }
 
@@ -270,9 +306,9 @@ $('#btn-export').addEventListener('click', async () => {
   }
   if (state.shops.length) {
     sheets.push({
-      name: '重点关注店铺',
-      headers: ['平台', '店铺名称', '评分', '备注', '店铺链接'],
-      rows: state.shops.map((s) => [s.platform, s.shopName, s.overallScore, s.note, s.shopUrl])
+      name: '收藏店铺',
+      headers: ['平台', '店铺名称', '评分', '关联商品数', '备注', '店铺链接'],
+      rows: state.shops.map((s) => [s.platform, s.shopName, s.overallScore, goodsOfShop(s).all.length, s.note, s.shopUrl])
     });
   }
   if (state.history.length) {
@@ -304,7 +340,7 @@ document.addEventListener('click', async (e) => {
   if (delShop) {
     await removeWatchShop(delShop.getAttribute('data-del-shop'));
     await loadAll();
-    toast('已取消关注店铺');
+    toast('已取消收藏店铺');
   }
 });
 

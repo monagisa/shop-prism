@@ -66,7 +66,7 @@ const TOOLS = [
     name: '选品',
     items: [
       { k: 'save-pool', label: '收藏入池' },
-      { k: 'watch-shop', label: '关注店铺' },
+      { k: 'watch-shop', label: '收藏店铺' },
       { k: 'open-pool', label: '打开选品池' }
     ]
   },
@@ -400,13 +400,13 @@ export async function mountPanel(adapter) {
           const left = await removeWatchShop(shop);
           state.shopWatched = false;
           render();
-          toast(`已取消关注店铺（剩余 ${left} 家）`, 'info', 1800);
+          toast(`已取消收藏店铺（剩余 ${left} 家）`, 'info', 1800);
           return;
         }
         const res = await saveWatchShop(shop);
         state.shopWatched = true;
         render();
-        toast(res.added ? `已关注店铺（共 ${res.total} 家）` : '已更新该店铺关注信息', 'success', 1800);
+        toast(res.added ? `已收藏店铺（共 ${res.total} 家）` : '已更新该店铺收藏信息', 'success', 1800);
         return;
       }
 
@@ -637,12 +637,12 @@ export async function mountPanel(adapter) {
                   const lbl = it.k === 'save-pool' && state.inPool
                     ? '已入池'
                     : it.k === 'watch-shop' && state.shopWatched
-                      ? '已关注'
+                      ? '已收藏'
                       : it.label;
                   const tip = it.k === 'save-pool' && state.inPool
                     ? '点击移出选品池'
                     : it.k === 'watch-shop' && state.shopWatched
-                      ? '点击取消关注店铺'
+                      ? '点击取消收藏店铺'
                       : it.label;
                   return `<span class="tool ${isOn ? 'is-on' : ''}" data-tool="${it.k}" title="${esc(tip)}">${lbl}</span>`;
                 }).join('')}
