@@ -35,20 +35,45 @@ const ICON_DL = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.6
 const ICON_CLOSE = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 4.4l7.2 7.2M11.6 4.4l-7.2 7.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const ICON_SPARK = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.4l1.2 3.8L12 6.4 8.2 7.6 7 11.4 5.8 7.6 2 6.4l3.8-1.2L7 1.4Z" fill="currentColor"/></svg>`;
 
-const STYLE_ID = 'dts_bundle_modal_style_v2';
+const STYLE_ID = 'dts_bundle_modal_style_v3';
 const CSS = `
-#dts_bundle_mask, #dts_bundle_mask * { box-sizing: border-box !important; }
+#dts_bundle_mask,
+#dts_bundle_mask *,
+#dts_bundle_mask *::before,
+#dts_bundle_mask *::after {
+  box-sizing: border-box !important;
+  font-family: var(--sp-font, "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif) !important;
+  -webkit-font-smoothing: antialiased !important;
+  text-rendering: optimizeLegibility !important;
+  letter-spacing: 0 !important;
+}
+#dts_bundle_mask button,
+#dts_bundle_mask input,
+#dts_bundle_mask textarea {
+  margin: 0 !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  text-transform: none !important;
+  text-shadow: none !important;
+}
+#dts_bundle_mask label {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-weight: 500 !important;
+}
 #dts_bundle_mask {
   position: fixed !important;
   inset: 0 !important;
   z-index: 2147483645 !important;
-  background: rgba(15, 23, 42, 0.46) !important;
+  background: rgba(15, 23, 42, 0.44) !important;
   backdrop-filter: blur(6px) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   padding: 18px !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  text-align: left !important;
 }
 #dts_bundle_mask .sp-bdl-dialog {
   width: min(880px, 95vw) !important;
@@ -119,27 +144,26 @@ const CSS = `
 #dts_bundle_mask .sp-bdl-hero-top h3 {
   margin: 0 !important;
   font-size: 15px !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   color: #0f172a !important;
-  letter-spacing: -0.01em !important;
   white-space: nowrap !important;
 }
 #dts_bundle_mask .sp-bdl-src-pill {
   display: inline-flex !important;
   align-items: center !important;
-  padding: 2px 8px !important;
+  padding: 2px 9px !important;
   border-radius: 999px !important;
   background: #f1f5f9 !important;
   color: #475569 !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
   white-space: nowrap !important;
   max-width: 340px !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
 }
 #dts_bundle_mask .sp-bdl-hero-sub {
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   color: #64748b !important;
   white-space: nowrap !important;
   overflow: hidden !important;
@@ -216,8 +240,8 @@ const CSS = `
   width: 20px !important;
   height: 20px !important;
   border-radius: 6px !important;
-  font-size: 10.5px !important;
-  font-weight: 700 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -287,14 +311,14 @@ const CSS = `
 }
 #dts_bundle_mask .sp-bdl-card-hd b {
   font-size: 13px !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
   color: #0f172a !important;
   display: inline-flex !important;
   align-items: center !important;
   gap: 7px !important;
 }
 #dts_bundle_mask .sp-bdl-card-hd .sub {
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   color: #64748b !important;
 }
 
@@ -331,8 +355,8 @@ const CSS = `
   gap: 7px !important;
 }
 #dts_bundle_mask .sp-bdl-titem-name {
-  font-size: 12.5px !important;
-  font-weight: 700 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
   color: #0f172a !important;
 }
 #dts_bundle_mask .sp-bdl-gate {
@@ -341,8 +365,8 @@ const CSS = `
   gap: 4px !important;
   padding: 2px 8px !important;
   border-radius: 999px !important;
-  font-size: 10.5px !important;
-  font-weight: 700 !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
 }
 #dts_bundle_mask .sp-bdl-gate .dot {
   width: 5px !important;
@@ -357,25 +381,26 @@ const CSS = `
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
   color: #64748b !important;
   font-variant-numeric: tabular-nums !important;
 }
-#dts_bundle_mask .sp-bdl-kpis b { color: #0f172a !important; font-weight: 700 !important; }
+#dts_bundle_mask .sp-bdl-kpis b { color: #0f172a !important; font-weight: 600 !important; }
 #dts_bundle_mask .sp-bdl-leaves {
   display: flex !important;
   flex-wrap: wrap !important;
-  gap: 5px !important;
+  gap: 6px !important;
 }
 #dts_bundle_mask .sp-bdl-leaf {
   border: 1px solid rgba(15, 23, 42, 0.10) !important;
   background: #ffffff !important;
   color: #475569 !important;
-  font-size: 11.5px !important;
-  padding: 4px 9px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  padding: 4px 10px !important;
   border-radius: 8px !important;
   cursor: pointer !important;
-  line-height: 1.25 !important;
+  line-height: 1.35 !important;
   transition: all 130ms ease !important;
 }
 #dts_bundle_mask .sp-bdl-leaf:hover { border-color: #2563eb !important; color: #1d4ed8 !important; }
@@ -399,14 +424,14 @@ const CSS = `
   gap: 6px !important;
 }
 #dts_bundle_mask .sp-bdl-lbl {
-  font-size: 11.5px !important;
-  font-weight: 600 !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
   color: #475569 !important;
   display: inline-flex !important;
   align-items: center !important;
   gap: 5px !important;
 }
-#dts_bundle_mask .sp-bdl-req { color: #ef4444 !important; font-weight: 700 !important; }
+#dts_bundle_mask .sp-bdl-req { color: #ef4444 !important; font-weight: 600 !important; }
 #dts_bundle_mask .sp-bdl-sdot {
   width: 6px !important;
   height: 6px !important;
@@ -417,23 +442,23 @@ const CSS = `
 #dts_bundle_mask .sp-bdl-sdot.is-inferred { background: #3b82f6 !important; }
 #dts_bundle_mask .sp-bdl-sdot.is-missing { background: #f59e0b !important; }
 #dts_bundle_mask .sp-bdl-cnt {
-  font-size: 11px !important;
+  font-size: 11.5px !important;
   font-variant-numeric: tabular-nums !important;
   color: #94a3b8 !important;
 }
-#dts_bundle_mask .sp-bdl-cnt.is-over { color: #dc2626 !important; font-weight: 700 !important; }
+#dts_bundle_mask .sp-bdl-cnt.is-over { color: #dc2626 !important; font-weight: 600 !important; }
 #dts_bundle_mask .sp-bdl-inp,
 #dts_bundle_mask .sp-bdl-ta {
   width: 100% !important;
   border: 1px solid rgba(15, 23, 42, 0.12) !important;
-  border-radius: 9px !important;
+  border-radius: 8px !important;
   background: #ffffff !important;
   color: #0f172a !important;
   font-size: 12.5px !important;
+  font-weight: 400 !important;
   line-height: 1.45 !important;
-  padding: 7px 10px !important;
+  padding: 6px 10px !important;
   outline: none !important;
-  font-family: inherit !important;
   transition: border-color 140ms ease, box-shadow 140ms ease !important;
 }
 #dts_bundle_mask .sp-bdl-inp:focus,
@@ -475,10 +500,12 @@ const CSS = `
   border: 1px solid rgba(15, 23, 42, 0.10) !important;
   background: #ffffff !important;
   color: #475569 !important;
-  font-size: 11px !important;
-  padding: 2px 7px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  padding: 2px 8px !important;
   border-radius: 6px !important;
   cursor: pointer !important;
+  line-height: 1.4 !important;
   transition: all 120ms ease !important;
 }
 #dts_bundle_mask .sp-bdl-enum:hover { border-color: #2563eb !important; color: #1d4ed8 !important; }
@@ -486,7 +513,7 @@ const CSS = `
   background: #2563eb !important;
   border-color: #2563eb !important;
   color: #ffffff !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
 }
 #dts_bundle_mask .sp-bdl-chip-btn {
   display: inline-flex !important;
@@ -495,11 +522,12 @@ const CSS = `
   border: 1px solid rgba(37, 99, 235, 0.22) !important;
   background: #eff6ff !important;
   color: #1d4ed8 !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
   padding: 3px 9px !important;
   border-radius: 999px !important;
   cursor: pointer !important;
+  line-height: 1.35 !important;
   transition: background 130ms ease !important;
 }
 #dts_bundle_mask .sp-bdl-chip-btn:hover { background: #dbeafe !important; }
@@ -622,11 +650,12 @@ const CSS = `
   border: 0 !important;
   background: transparent !important;
   color: #64748b !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  padding: 4px 8px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  padding: 4px 9px !important;
   border-radius: 6px !important;
   cursor: pointer !important;
+  line-height: 1.2 !important;
   transition: all 130ms ease !important;
 }
 #dts_bundle_mask .sp-bdl-seg button.is-on {
@@ -682,11 +711,11 @@ const CSS = `
   align-items: center !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  padding: 7px 9px !important;
+  padding: 7px 10px !important;
   border-radius: 8px !important;
   background: #f8fafc !important;
   border: 1px solid rgba(15, 23, 42, 0.06) !important;
-  font-size: 11.5px !important;
+  font-size: 12px !important;
 }
 #dts_bundle_mask .sp-bdl-issue-l {
   display: flex !important;
@@ -729,11 +758,11 @@ const CSS = `
   min-width: 0 !important;
 }
 #dts_bundle_mask .sp-bdl-mtag {
-  font-size: 11px !important;
+  font-size: 11.5px !important;
   font-weight: 500 !important;
   color: #64748b !important;
   background: #f1f5f9 !important;
-  padding: 3px 8px !important;
+  padding: 3px 9px !important;
   border-radius: 6px !important;
 }
 #dts_bundle_mask .sp-bdl-ft-acts {
@@ -775,6 +804,7 @@ const CSS = `
 
 function ensureStyle() {
   document.getElementById('dts_bundle_modal_style')?.remove();
+  document.getElementById('dts_bundle_modal_style_v2')?.remove();
   if (document.getElementById(STYLE_ID)) return;
   const st = document.createElement('style');
   st.id = STYLE_ID;
