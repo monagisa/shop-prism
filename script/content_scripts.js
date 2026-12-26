@@ -318,11 +318,49 @@
     }
   };
 
+  const isContextValid = () => {
+    try {
+      return !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && typeof chrome.runtime.getURL === 'function');
+    } catch (e) {
+      return false;
+    }
+  };
+  const isInvalidCtxErr = (e) => /Extension context invalidated|reading 'getURL'/i.test(String((e && e.message) || e || ''));
+
+  let spaTimer = null;
+  const stopSpaWatch = () => {
+    if (spaTimer) {
+      clearInterval(spaTimer);
+      spaTimer = null;
+    }
+  };
+  const startSpaWatch = () => {
+    if (spaTimer || !isContextValid()) return;
+    let last = location.href;
+    spaTimer = setInterval(() => {
+      if (!isContextValid()) {
+        stopSpaWatch();
+        return;
+      }
+      if (location.href !== last) {
+        last = location.href;
+        if (!document.getElementById('dts_item')) boot();
+      }
+    }, 1500);
+  };
+
   const boot = async () => {
+    /* 扩展重新加载后旧标签页的 content script 上下文会失效，直接静默退出并清理定时器 */
+    if (!isContextValid()) {
+      stopSpaWatch();
+      return;
+    }
+
     /* ?sp_data=1 强制在当前页开数据页面板（任意页面都能用，也方便调试） */
     const forceData = new URLSearchParams(location.search).get('sp_data');
     if (forceData) {
       await waitDOM();
+      if (!isContextValid()) return;
       CURRENT.mod = { name: 'data_page', mode: 'data', adapter: null };
       bindBridge();
       await mountData(CURRENT.mod);
@@ -334,6 +372,10 @@
       const { resolveModule } = await import(chrome.runtime.getURL('source/adapters/registry.js'));
       mod = resolveModule(location.href);
     } catch (e) {
+      if (!isContextValid() || isInvalidCtxErr(e)) {
+        stopSpaWatch();
+        return;
+      }
       console.warn('[ShopPrism] 注册表加载失败:', e);
     }
 
@@ -341,16 +383,12 @@
     if (testKey) mod = { name: `test_${testKey}`, mode: 'detail', adapter: testKey };
 
     if (!mod || mod.mode === 'off') {
-      /* SPA 路由变化后再判一次 */
-      let last = location.href;
-      setInterval(() => {
-        if (location.href !== last) {
-          last = location.href;
-          if (!document.getElementById('dts_item')) boot();
-        }
-      }, 1500);
+      /* SPA 路由变化后再判一次（全局只保留一个定时器，避免指数级重复创建） */
+      startSpaWatch();
       return;
     }
+
+    stopSpaWatch();
 
     if (mod.mode === 'data') {
       CURRENT.mod = mod;
@@ -368,6 +406,7 @@
 
     /* detail 模式：不是详情页时，支持列表扫描的电商站切到列表聚合面板，其余退化成数据页 */
     await waitDOM();
+    if (!isContextValid()) return;
     if (!testKey && DETAIL_GATE[mod.adapter] && !DETAIL_GATE[mod.adapter]()) {
       const listAdapters = new Set(['pdd', 'ali1688', 'jd', 'taobao', 'amazon']);
       if (listAdapters.has(mod.adapter)) {
@@ -388,6 +427,7 @@
   /* 「同款货源」按钮：21 组规则挂载。
      与面板完全独立，失败不影响采集。document_start 时 body 还没建好，必须等 DOM ready。 */
   const mountSimilar = async () => {
+    if (!isContextValid()) return;
     try {
       const { watchSimilar } = await import(chrome.runtime.getURL('source/adapters/similar.js'));
       watchSimilar();
@@ -399,5 +439,8 @@
     mountSimilar();
   }
 
-  boot().catch((e) => console.warn('[ShopPrism] boot failed:', e));
+  boot().catch((e) => {
+    if (!isContextValid() || isInvalidCtxErr(e)) return;
+    console.warn('[ShopPrism] boot failed:', e);
+  });
 })();
