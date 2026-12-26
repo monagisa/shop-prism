@@ -619,6 +619,7 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
     overrides: {
       title: String(rawData.title || '').trim(),
       category: resolveCategoryName({
+        platform: rawData.platform,
         category: rawData.category,
         categoryId: ex.categoryId,
         rootCategoryId: ex.rootCategoryId,

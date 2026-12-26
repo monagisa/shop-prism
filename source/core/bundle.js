@@ -352,6 +352,7 @@ export function buildProductDraft(rawData, overrides = {}) {
     : String(d.price || '').trim();
   const rawCategory = overrides.category != null ? String(overrides.category).trim() : String(d.category || '').trim();
   const category = resolveCategoryName({
+    platform: d.platform,
     category: rawCategory,
     categoryId: ex.categoryId,
     rootCategoryId: ex.rootCategoryId,

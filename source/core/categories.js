@@ -450,13 +450,20 @@ function inferLeafFromContext(rootId, title, attrs) {
   return '';
 }
 
+const TAOBAO_PLAT_RE = /淘宝|天猫|taobao|tmall|飞猪/i;
+
 /**
- * 将任意平台类目（含淘宝数字 ID、原始面包屑等）解析为规范中文类目路径
- * @param {{ category?:string, categoryId?:string|number, rootCategoryId?:string|number, title?:string, attrs?:Array }} input
+ * 将平台类目解析为规范中文类目路径：
+ *   - 任意平台已有非数字中文类目名 → 直接清洗返回（绝不串平台）
+ *   - 淘宝/天猫数字类目 ID（如 16 > 50011277）→ 使用淘宝专属官方映射表解析
+ *   - 其他平台（1688/拼多多/抖店等）若仅剩数字 ID → 绝不套用淘宝词典（避免跨平台 ID 碰撞张冠李戴），仅从真实商品属性里提取「品类/类型」
+ * @param {{ platform?:string, category?:string, categoryId?:string|number, rootCategoryId?:string|number, title?:string, attrs?:Array }} input
  * @returns {string}
  */
 export function resolveCategoryName(input = {}) {
   const raw = String(input.category || '').trim();
+  const platform = String(input.platform || '').trim();
+  const isTaobao = !platform || TAOBAO_PLAT_RE.test(platform);
   let rootId = String(input.rootCategoryId || '').trim();
   let leafId = String(input.categoryId || '').trim();
 
@@ -465,7 +472,13 @@ export function resolveCategoryName(input = {}) {
     return raw.replace(/\s*[>\/›»]\s*/g, ' > ').replace(/\s{2,}/g, ' ').trim();
   }
 
-  /* 2. raw 是数字路径（例如 "16 > 50011277"），拆出 ID */
+  /* 2. 非淘宝/天猫平台：类目树 ID 体系完全独立，绝不套用淘宝数字映射表 */
+  if (!isTaobao) {
+    const fromAttr = inferLeafFromContext('', input.title, input.attrs);
+    return fromAttr || '';
+  }
+
+  /* 3. 淘宝/天猫数字路径（例如 "16 > 50011277"），拆出 ID 查淘宝官方表 */
   if (raw && isPureNumericCategory(raw)) {
     const parsed = parseIdsFromString(raw);
     if (!rootId && parsed.rootId) rootId = parsed.rootId;

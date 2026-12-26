@@ -163,6 +163,7 @@ async function collectExtra(itemId) {
   out.addCart = g(/([\d.]+\s*万?\+?)\s*人加购/);
   /* 类目兜底：面包屑/接口中文名优先，否则将淘宝类目 ID 精确映射为中文 */
   out.category = resolveCategoryName({
+    platform: '淘宝',
     category: out.category,
     categoryId: out.categoryId,
     rootCategoryId: out.rootCategoryId,

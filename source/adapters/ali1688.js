@@ -178,10 +178,10 @@ base.extract = async function () {
         const catPath = [baseInfo.rootCategoryName, baseInfo.categoryName || baseInfo.leafCatName || baseInfo.catName]
           .filter(Boolean).join(' > ');
         r.category = resolveCategoryName({
+          platform: '1688',
           category: catPath,
-          categoryId: baseInfo.categoryId || baseInfo.leafCatId,
-          rootCategoryId: baseInfo.rootCategoryId,
-          title: r.title
+          title: r.title,
+          attrs: r.extra && r.extra.attrs
         });
       }
 
