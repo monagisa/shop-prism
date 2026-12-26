@@ -73,7 +73,9 @@ function buildSheetXml(headers, rows) {
       const w = [...v].reduce((n, ch) => n + (/[\u2e80-\uffff]/.test(ch) ? 2 : 1), 0);
       if (w > max) max = w;
     }
-    widths.push(Math.min(48, max + 3));
+    const hName = String((headers && headers[c]) || '');
+    const cap = /^(规格组合|商品标题|优化标题|说明|阻断与处理建议|处理建议)$/.test(hName) ? 100 : 48;
+    widths.push(Math.min(cap, max + 3));
   }
 
   const hasHeader = Boolean(headers && headers.length);

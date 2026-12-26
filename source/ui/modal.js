@@ -417,7 +417,10 @@ export function openTaskModal(cfg) {
       dialogEl.classList.remove('is-done', 'is-warn', 'is-fail');
       dialogEl.classList.add(`is-${mode}`);
       stageEl.textContent = info.fail ? `完成：成功 ${info.ok} 个，失败 ${info.fail} 个` : `全部完成，共 ${info.ok} 个文件`;
-      noteEl.textContent = info.fail ? '失败项已写成「(请自行下载).txt」放进压缩包' : '';
+      const notes = [];
+      if (info.notice) notes.push(info.notice);
+      if (info.fail) notes.push('失败项已写成清单放进压缩包');
+      noteEl.textContent = notes.join(' · ');
       render();
     }
   }

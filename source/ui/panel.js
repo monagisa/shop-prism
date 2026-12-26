@@ -51,6 +51,7 @@ const TOOLS = [
   {
     name: '商品',
     items: [
+      { k: 'product-bundle', label: '发品素材包' },
       { k: 'sku-table', label: 'SKU明细' },
       { k: 'stitch-desc', label: '详情长图' },
       { k: 'title-opt', label: '标题优化' },
@@ -263,6 +264,25 @@ export async function mountPanel(adapter) {
     }
 
     switch (k) {
+
+      case 'product-bundle': {
+        if (typeof adapter.refreshSkus === 'function') {
+          try {
+            await adapter.refreshSkus();
+            await refresh(true);
+          } catch (e) { /* 忽略刷新异常 */ }
+        }
+        const { openBundleModal } = await import('./bundle.js');
+        openBundleModal({
+          data: state.data || d,
+          toast,
+          ensureDesc: async () => {
+            await ensureDescLoaded(true);
+            return state.data || d;
+          }
+        });
+        return;
+      }
 
       case 'sku-table': {
         const { openSkuTableModal } = await import('./skutable.js');

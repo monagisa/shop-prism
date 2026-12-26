@@ -98,20 +98,59 @@ async function h5Detail(goodsId) {
    PDD 的 H5 接口已经全面改成「混淆路径 + 加密 body」（/proxy/api/rghnw/qdqf/brgw 这种），
    旧的 caterham 接口已经失效（返回 {}）。但首屏数据 SSR 在 window.rawData 里，
    通过 page/probe.js 从主世界取出来，比 DOM 稳得多（H5 的 class 全是哈希值）。 */
-async function h5Embedded() {
-  const r = await callPage('probe', { path: 'rawData.store.initDataObj' }, 5000);
-  if (!r || !r.ok || !r.data) return null;
-  const d = r.data;
-  const g = d.goods;
-  if (!g || !(g.goodsName || g.goodsID)) return null;
+async function readPddSkuPages(path, goodsId, fallback) {
+  const rows = [];
+  let limit = 80;
+  while (true) {
+    const page = await callPage('probe', { path, skuOffset: rows.length, limit }, 2000);
+    if (page && page.error && String(page.error).startsWith('too-large:') && limit > 1) {
+      limit = Math.floor(limit / 2);
+      continue;
+    }
+    const data = page && page.data;
+    if (!page || !page.ok || !data || !Array.isArray(data.rows) || !data.rows.length || (data.id && goodsId && data.id !== goodsId)) {
+      return fallback;
+    }
+    rows.push(...data.rows);
+    if (rows.length >= data.total || rows.length >= 1000) return rows;
+  }
+}
+
+async function h5Embedded(goodsId) {
+  const path = 'rawData.store.initDataObj.goods';
+  let r = await callPage('probe', { path }, 5000);
+  let g = r && r.ok ? r.data : null;
+  if (!g && r && r.error && String(r.error).startsWith('too-large:')) {
+    const keys = ['goodsID', 'goodsId', 'goods_id', 'goodsName', 'goods_name', 'topGallery', 'detailGallery', 'videoGallery', 'minOnSaleGroupPrice', 'minGroupPrice'];
+    const entries = await Promise.all(keys.map(async (key) => {
+      const part = await callPage('probe', { path: `${path}.${key}` }, 2500);
+      return [key, part && part.ok ? part.data : undefined];
+    }));
+    g = Object.fromEntries(entries);
+  }
+  if (!g) {
+    const legacy = await callPage('probe', { path: 'rawData.store.initDataObj' }, 5000);
+    g = legacy && legacy.ok && legacy.data ? legacy.data.goods : null;
+  }
+  if (!g || !(g.goodsName || g.goods_name || g.goodsID || g.goodsId)) return null;
 
   const urls = (arr) => (Array.isArray(arr) ? arr.map((x) => (typeof x === 'string' ? x : (x && x.url) || '')).filter(Boolean) : []);
+  const fallbackSkus = (Array.isArray(g.skus) && g.skus.length) ? g.skus : (g.skuList || g.sku_list || []);
+  const rawSkus = await readPddSkuPages(path, String(goodsId || g.goodsID || ''), fallbackSkus);
 
-  const skuDetails = Array.isArray(g.skus) ? g.skus.slice(0, 300).map((s) => {
-    const specs = Array.isArray(s.specs)
-      ? s.specs.map((sp) => (sp.spec_key ? `${sp.spec_key}:${sp.spec_value}` : sp.spec_value)).filter(Boolean).join(' / ')
-      : String(s.specName || '');
-    const rawGp = s.groupPrice ?? s.group_price ?? s.normalPrice;
+  const skuDetails = Array.isArray(rawSkus) ? rawSkus.slice(0, 600).map((s) => {
+    const dimensions = [];
+    const parts = s.specs || s.specList || s.spec_list;
+    const specs = Array.isArray(parts)
+      ? parts.map((sp) => {
+        if (typeof sp === 'string') return sp;
+        const k = sp && (sp.spec_key || sp.specKey);
+        const v = sp && (sp.spec_value != null ? sp.spec_value : sp.specValue);
+        if (k && v != null) dimensions.push([String(k).trim(), String(v).trim()]);
+        return k && v != null ? `${k}:${v}` : (v != null ? String(v) : '');
+      }).filter(Boolean).join(' / ')
+      : String(s.specName || s.spec_name || '');
+    const rawGp = s.groupPrice ?? s.group_price ?? s.normalPrice ?? s.normal_price;
     const gp = Number(rawGp || 0);
     const isYuanStr = typeof rawGp === 'string' && rawGp.includes('.');
     const priceStr = gp > 0
@@ -120,6 +159,7 @@ async function h5Embedded() {
     return {
       skuId: String(s.skuID || s.skuId || s.sku_id || ''),
       specs: specs || String(s.skuID || ''),
+      dimensions,
       price: priceStr,
       promoPrice: '',
       stock: s.quantity != null ? String(s.quantity) : '',
@@ -128,12 +168,12 @@ async function h5Embedded() {
   }) : [];
 
   return {
-    title: g.goodsName || '',
-    itemId: String(g.goodsID || ''),
-    images: uniq(urls(g.topGallery).map(pddPic)),
-    descImages: uniq(urls(g.detailGallery).map(pddPic)),
-    videos: uniq(urls(g.videoGallery)),
-    skuCount: Array.isArray(g.skus) ? g.skus.length : 0,
+    title: g.goodsName || g.goods_name || '',
+    itemId: String(g.goodsID || g.goodsId || g.goods_id || ''),
+    images: uniq(urls(g.topGallery || g.top_gallery).map(pddPic)),
+    descImages: uniq(urls(g.detailGallery || g.detail_gallery).map(pddPic)),
+    videos: uniq(urls(g.videoGallery || g.video_gallery)),
+    skuCount: skuDetails.length,
     skuDetails,
     price: (() => {
       const n = Number(g.minOnSaleGroupPrice || g.minGroupPrice || 0);
@@ -146,23 +186,34 @@ async function h5Embedded() {
    所以做成「先返回 DOM + 后台轮询，拿到后 dispatch 刷新」。 */
 const h5Cache = { id: '', data: null, task: null };
 
+function saveH5(d) {
+  const prev = h5Cache.data;
+  /* 切换单个规格选项时页面可能只保留当前 SKU，避免覆盖已读到的完整 SKU 列表 */
+  if (prev && prev.skuCount > d.skuCount) {
+    d.skuDetails = prev.skuDetails;
+    d.skuCount = prev.skuCount;
+  }
+  h5Cache.data = d;
+}
+
 function kickH5(goodsId) {
-  if (h5Cache.id === goodsId && h5Cache.data) return Promise.resolve(h5Cache.data);
+  if (h5Cache.id !== goodsId) Object.assign(h5Cache, { id: goodsId, data: null, task: null });
+  if (h5Cache.id === goodsId && h5Cache.data && h5Cache.data.skuCount) return Promise.resolve(h5Cache.data);
   if (h5Cache.task) return h5Cache.task;
   h5Cache.id = goodsId;
   h5Cache.task = (async () => {
     for (let i = 0; i < 12; i++) {
       try {
-        const d = await h5Embedded();
+        const d = await h5Embedded(goodsId);
         if (d) {
-          h5Cache.data = d;
+          saveH5(d);
           try { window.dispatchEvent(new CustomEvent('dts-desc-ready')); } catch (e) {}
-          return d;
+          return h5Cache.data;
         }
       } catch (e) { /* 继续等 */ }
       await new Promise((r) => setTimeout(r, 800));
     }
-    return null;
+    return h5Cache.data;
   })();
   return h5Cache.task;
 }
@@ -366,6 +417,19 @@ base.waitDesc = async () => {
   if (!id) return;
   if (/^pifa\./.test(location.hostname)) await kickApi(id);
   else await kickH5(id);
+};
+
+/** 主动补刷完整 SKU（如发品素材包 / SKU 明细打开前） */
+base.refreshSkus = async () => {
+  const id = base.idFromUrl();
+  if (!id) return;
+  if (/^pifa\./.test(location.hostname)) {
+    await kickApi(id);
+    return;
+  }
+  if (h5Cache.id !== id) Object.assign(h5Cache, { id, data: null, task: null });
+  const d = await h5Embedded(id);
+  if (d) saveH5(d);
 };
 
 export default base;
