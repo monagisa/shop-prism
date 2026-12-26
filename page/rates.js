@@ -218,10 +218,59 @@ function syncLoadUI() {
   }
   const busy = $('#pg-busy');
   if (busy) {
+    const isMore = !state.finished && !state.loading;
     busy.textContent = state.finished
       ? '已全部加载'
-      : (state.loading ? '正在加载全部评价…' : '还有更多数据');
+      : (state.loading ? '正在加载评价…' : '继续加载（+10 页）');
     busy.classList.toggle('done', !!state.finished);
+    busy.classList.toggle('is-loading', !!state.loading);
+    busy.classList.toggle('can-more', isMore);
+    busy.disabled = !isMore;
+    busy.title = isMore ? '点击继续向后拉取 10 页评价（防限流分批加载）' : '';
+  }
+}
+
+/* 分批继续加载 N 页（点击底部「继续加载（+10 页）」） */
+async function loadMoreBatch(pages = 10) {
+  if (state.loading || state.finished) return;
+  state.loading = true;
+  state.auto = false;
+  const before = state.list.length;
+  setProgress(true, `继续采集第 ${state.pageNo} 页起（共 ${pages} 页）…`);
+  syncLoadUI();
+  try {
+    const startP = state.pageNo || 1;
+    for (let i = 0; i < pages; i++) {
+      const p = startP + i;
+      let res;
+      try {
+        res = await pullPage(p);
+      } catch (e) {
+        toast(`第 ${p} 页采集失败，已保留 ${state.list.length} 条`, 'error');
+        break;
+      }
+      if (state.list.length) renderAll();
+      if (!res.got || (state.stat && state.stat.hasNext === false)) {
+        state.finished = true;
+        break;
+      }
+      state.pageNo = p + 1;
+      if (state.apiTotal && state.list.length >= state.apiTotal) {
+        state.finished = true;
+        break;
+      }
+      if (i + 1 < pages) await new Promise((r) => setTimeout(r, SPEED_GAP.normal));
+    }
+    const diff = state.list.length - before;
+    toast(state.finished ? `已全部加载，共 ${state.list.length} 条评价` : `本次新增 ${diff} 条，累计 ${state.list.length} 条评价`, 'success');
+  } catch (e) {
+    toast(`采集中断：${e.message}`, 'error');
+  } finally {
+    state.loading = false;
+    setProgress(false);
+    buildFilters();
+    renderAll();
+    syncLoadUI();
   }
 }
 
@@ -281,7 +330,7 @@ async function collectAll() {
         break;
       }
       if (state.list.length) renderAll();
-      if (!res.got) {
+      if (!res.got || (state.stat && state.stat.hasNext === false)) {
         state.finished = true;
         break;
       }
@@ -1066,10 +1115,14 @@ function bindEvents() {
     }
   });
 
-  /* 分页（表格分页）：翻到已加载数据的最后一页时，自动再拉一页 */
+  /* 分页（表格分页）：翻到已加载数据的最后一页时，自动再拉一页；点击「继续加载」一次补拉 10 页 */
   $('.pager').addEventListener('click', async (e) => {
+    const moreBtn = e.target.closest('#pg-busy.can-more');
+    if (moreBtn) {
+      await loadMoreBatch(10);
+      return;
+    }
     const b = e.target.closest('.pg-btn');
-    /* 「加载下一页 / 自动加载」由下面统一的 data-act 分发处理 */
     if (!b) return;
     const act = b.dataset.act;
     const totalPage = () => Math.max(1, Math.ceil(visibleList().length / state.pageSize));
@@ -1083,7 +1136,11 @@ function bindEvents() {
         /* 已经在最后一页：自动去接口取下一页（50 条）再翻过去 */
         if (state.finished || state.loading) return;
         b.classList.add('is-busy');
-        b.classList.remove('is-busy');
+        try {
+          await loadNext();
+        } finally {
+          b.classList.remove('is-busy');
+        }
         if (totalPage() > state.page) state.page += 1;
         renderTable();
         return;

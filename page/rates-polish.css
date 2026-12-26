@@ -1379,15 +1379,24 @@ body { font-family: var(--sp-font); }
 }
 #cloud .wc-tip.on { opacity: 1; }
 #wf-bars .wf-row.hit { background: #eaf2ff; box-shadow: inset 0 0 0 1px #cfe0ff; }
-/* 底部：去掉分页加载控件后剩下的进度提示 */
+/* 底部：加载中 / 继续加载 / 已全部加载 三态 */
 .pg-busy {
   font-size: 12px;
   color: var(--sp-muted);
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 0;
+  font-family: inherit;
+  line-height: 1;
+  cursor: default;
 }
 .pg-busy::before {
+  content: none;
+}
+.pg-busy.is-loading::before {
   content: "";
   width: 12px;
   height: 12px;
@@ -1395,6 +1404,27 @@ body { font-family: var(--sp-font); }
   border-top-color: var(--sp-action);
   border-radius: 50%;
   animation: pg-spin 0.7s linear infinite;
+}
+.pg-busy.can-more {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border-color: rgba(37, 99, 235, 0.22);
+  color: #2563eb;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.pg-busy.can-more::before {
+  content: "+";
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.pg-busy.can-more:hover {
+  background: #dbeafe;
+  border-color: rgba(37, 99, 235, 0.38);
 }
 .pg-busy.done { color: var(--sp-muted); }
 .pg-busy.done::before {
