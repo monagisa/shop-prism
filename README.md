@@ -12,7 +12,7 @@
 
 所有数据均取自当前页面已加载的内容与平台公开接口，**全本地解析、零账号依赖、不经过任何第三方服务器**。
 
-![商品面板](docs/screenshot-panel.png)
+<img src="docs/screenshot-panel.png" alt="商品面板" width="320" />
 
 ---
 
@@ -52,59 +52,60 @@
 └── 商品视频/                     # 主图视频
 ```
 
-![](docs/screenshot-bundle.png)
+<img src="docs/screenshot-bundle.png" alt="多目标发品素材包工作台" width="640" />
 
 ### 选品池与同屏竞品对比
 
-![](docs/screenshot-pool.png)
+<img src="docs/screenshot-pool.png" alt="选品池与同屏竞品对比" width="720" />
 
 ### 商品信息与工具箱
 
-![](docs/screenshot-info.png)
+<img src="docs/screenshot-info.png" alt="商品信息与工具箱" width="320" />
 
 ### 标题优化与下拉热词
 
-![](docs/screenshot-titleopt.png)
+<img src="docs/screenshot-titleopt.png" alt="标题优化与下拉热词" width="520" />
 
 ### 全网找货与同款比价
 
-![](docs/screenshot-sourcing.png)
+<img src="docs/screenshot-sourcing.png" alt="全网找货与同款比价" width="480" />
 
 ### 工具栏弹窗
 
-![](docs/screenshot-popup.png)
+<img src="docs/screenshot-popup.png" alt="工具栏弹窗" width="320" />
 
 ### 商品评价
 
 打开工作台后自动采集，底部显示 `已成功加载：N/M 条数据`；右侧翻页仅用于浏览已采集的数据。
 
-![](docs/screenshot-rates.png)
+<img src="docs/screenshot-rates.png" alt="商品评价" width="720" />
 
 ### 评价分析
 
-![](docs/screenshot-analysis.png)
+<img src="docs/screenshot-analysis.png" alt="评价分析" width="720" />
 
 ### SKU 分析
 
-![](docs/screenshot-sku.png)
+<img src="docs/screenshot-sku.png" alt="SKU 分析" width="720" />
 
 ### 下载筛选
 
 按 SKU、评价类型、评价时间三个维度叠加筛选，仅影响批量下载与导出，设置保存在本地。
 
-![](docs/screenshot-dlset.png)
+<img src="docs/screenshot-dlset.png" alt="下载筛选" width="560" />
 
 ### 下载任务
 
 分阶段进度（下载 → 打包 → 保存）、逐文件状态、失败重试，失败项降级为 `原名(请自行下载).txt`。
 
-![](docs/screenshot-modal-progress.png)
-
-![](docs/screenshot-modal-done.png)
+<p>
+  <img src="docs/screenshot-modal-progress.png" alt="下载进度" width="380" />
+  <img src="docs/screenshot-modal-done.png" alt="下载完成" width="380" />
+</p>
 
 ### 店铺档案
 
-![](docs/screenshot-shopcard.png)
+<img src="docs/screenshot-shopcard.png" alt="店铺档案" width="360" />
 
 ---
 
