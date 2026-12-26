@@ -667,6 +667,7 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
     const m = preflight.metrics;
     const isOver = m.titleLen > m.titleMax;
     const sevLabel = { blocking: '阻断', warning: '待确认', info: '建议' };
+    const gateShort = { READY: '预检通过', NEEDS_CONFIRMATION: '待确认', BLOCKED: '存在阻断' };
 
     const prevBody = mask.querySelector('.sp-bdl-body');
     const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
@@ -685,11 +686,11 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
     const queuePreview = buildBundleAssetQueue(draft, state.options);
 
     mask.innerHTML = `
-      <div class="sp-bdl-dialog" role="dialog" aria-label="发品素材包预检与生成">
+      <div class="sp-bdl-dialog" role="dialog" aria-label="发品素材包">
         <header class="sp-bdl-hd">
           <div class="sp-bdl-title">
-            <h3>发品素材包 · 发布前预检</h3>
-            <span>${esc(draft.sourcePlatform || '商品页')} · ${draft.skuAudit.total} 个 SKU · 4 表工作簿 + 离线审包页 + 规范素材目录</span>
+            <h3>发品素材包</h3>
+            <span>${esc(draft.sourcePlatform || '商品页')} · ${draft.skuAudit.total} SKU</span>
           </div>
           <button class="sp-bdl-close" data-act="close" title="关闭">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 4.4l7.2 7.2M11.6 4.4l-7.2 7.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -697,143 +698,139 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
         </header>
 
         <div class="sp-bdl-body">
-          <!-- 1. 目标发品平台契约 -->
-          <div>
-            <div class="sp-bdl-plat-bar">
-              <div class="sp-bdl-plat-tabs" role="tablist">
-                ${Object.values(TARGET_PLATFORMS).map((p) => `
-                  <button type="button" class="sp-bdl-plat-btn ${p.key === state.targetPlatform ? 'is-active' : ''}" data-plat="${p.key}">${esc(p.name)}</button>
-                `).join('')}
-              </div>
-              <span class="sp-bdl-plat-note">推荐主图 ${spec.recMainSize}×${spec.recMainSize} · 详情宽 ${spec.detailWidth}px</span>
+          <!-- 1. 目标平台 -->
+          <div class="sp-bdl-plat-bar">
+            <div class="sp-bdl-plat-tabs" role="tablist">
+              ${Object.values(TARGET_PLATFORMS).map((p) => `
+                <button type="button" class="sp-bdl-plat-btn ${p.key === state.targetPlatform ? 'is-active' : ''}" data-plat="${p.key}">${esc(p.name)}</button>
+              `).join('')}
             </div>
+            <span class="sp-bdl-plat-note">主图 ${spec.recMainSize}px · 详情 ${spec.detailWidth}px</span>
           </div>
 
-          <!-- 2. 三态预检门禁 + 双指标 -->
+          <!-- 2. 预检概览 -->
           <div class="sp-bdl-gate">
             <div class="sp-bdl-gate-top">
               <span class="sp-bdl-gate-pill is-${preflight.gate}">
                 <span class="dot"></span>
-                ${esc(preflight.gate)} · ${esc(preflight.gateLabel)}
+                ${esc(gateShort[preflight.gate] || preflight.gateLabel)}
               </span>
               <div class="sp-bdl-gate-stats">
-                <span>标题 <b>${m.titleLen}/${m.titleMax}</b> ${esc(m.titleUnitLabel)}</span>
-                <span>待处理 <b>${preflight.blockers.length}</b> 项</span>
-                <span>本次打包 <b>${queuePreview.length}</b> 个媒体 + <b>4</b> 个交付文档</span>
+                <span>标题 <b>${m.titleLen}/${m.titleMax}</b></span>
+                <span>媒体 <b>${queuePreview.length}</b></span>
+                ${preflight.blockers.length ? `<span>待处理 <b>${preflight.blockers.length}</b></span>` : ''}
               </div>
             </div>
             <div class="sp-bdl-bars">
               <div class="sp-bdl-bar-item">
                 <div class="sp-bdl-bar-hd">
-                  <span>必填就绪率（物理覆盖）</span>
-                  <b>${m.requiredFillRate}%（${m.filledCount}/${m.totalChecks}）</b>
+                  <span>必填覆盖</span>
+                  <b>${m.requiredFillRate}%</b>
                 </div>
                 <div class="sp-bdl-track"><div class="sp-bdl-fill is-blue" style="width:${m.requiredFillRate}%"></div></div>
               </div>
               <div class="sp-bdl-bar-item">
                 <div class="sp-bdl-bar-hd">
-                  <span>已验证事实率（达标校验）</span>
-                  <b>${m.verifiedFactRate}%（${m.verifiedCount}/${m.totalChecks}）</b>
+                  <span>达标校验</span>
+                  <b>${m.verifiedFactRate}%</b>
                 </div>
                 <div class="sp-bdl-track"><div class="sp-bdl-fill is-emerald" style="width:${m.verifiedFactRate}%"></div></div>
               </div>
             </div>
           </div>
 
-          <!-- 3. 核心发品字段（一页式确认与微调） -->
+          <!-- 3. 商品信息 -->
           <div class="sp-bdl-sec">
             <div class="sp-bdl-sec-hd">
-              <b>核心发品信息</b>
-              <span class="sub">修改后会同步写入商品信息.xlsx 与 product_draft.json</span>
-            </div>
-            <div class="sp-bdl-field">
-              <div class="sp-bdl-field-row">
-                <label class="sp-bdl-label">发品标题</label>
-                <span class="sp-bdl-counter ${isOver ? 'is-over' : ''}">${m.titleLen} / ${m.titleMax} ${esc(m.titleUnitLabel)}${isOver ? '（已超限）' : ''}</span>
-              </div>
-              <input class="sp-bdl-input" type="text" data-field="title" value="${esc(state.overrides.title)}" placeholder="请输入发品标题…">
+              <b>商品信息</b>
               ${preflight.safeFixes.length ? `
-                <div class="sp-bdl-fixes">
+                <div class="sp-bdl-fixes" style="margin-top:0 !important;">
                   ${preflight.safeFixes.map((f) => `
                     <button type="button" class="sp-bdl-chip-btn" data-fix="${esc(f.id)}">✦ ${esc(f.label)}</button>
                   `).join('')}
                 </div>
               ` : ''}
             </div>
+            <div class="sp-bdl-field">
+              <div class="sp-bdl-field-row">
+                <label class="sp-bdl-label">标题</label>
+                <span class="sp-bdl-counter ${isOver ? 'is-over' : ''}">${m.titleLen}/${m.titleMax} ${esc(m.titleUnitLabel)}</span>
+              </div>
+              <input class="sp-bdl-input" type="text" data-field="title" value="${esc(state.overrides.title)}" placeholder="输入发品标题">
+            </div>
             <div class="sp-bdl-grid">
               <div class="sp-bdl-field">
-                <label class="sp-bdl-label">所属类目</label>
-                <input class="sp-bdl-input" type="text" data-field="category" value="${esc(state.overrides.category)}" placeholder="如：女装 / 针织衫">
+                <label class="sp-bdl-label">类目</label>
+                <input class="sp-bdl-input" type="text" data-field="category" value="${esc(state.overrides.category)}" placeholder="选填">
               </div>
               <div class="sp-bdl-field">
-                <label class="sp-bdl-label">参考售价（${esc(spec.currency)}）</label>
-                <input class="sp-bdl-input" type="text" data-field="price" value="${esc(state.overrides.price)}" placeholder="如：89.00">
+                <label class="sp-bdl-label">售价（${esc(spec.currency)}）</label>
+                <input class="sp-bdl-input" type="text" data-field="price" value="${esc(state.overrides.price)}" placeholder="选填">
               </div>
               <div class="sp-bdl-field">
-                <label class="sp-bdl-label">商品货号</label>
-                <input class="sp-bdl-input" type="text" data-field="itemNo" value="${esc(state.overrides.itemNo)}" placeholder="选填，便于 ERP 核对">
+                <label class="sp-bdl-label">货号</label>
+                <input class="sp-bdl-input" type="text" data-field="itemNo" value="${esc(state.overrides.itemNo)}" placeholder="选填">
               </div>
               <div class="sp-bdl-field">
-                <label class="sp-bdl-label">品牌 / 自主商标</label>
-                <input class="sp-bdl-input" type="text" data-field="brand" value="${esc(state.overrides.brand)}" placeholder="未核实可留空，不编造">
+                <label class="sp-bdl-label">品牌</label>
+                <input class="sp-bdl-input" type="text" data-field="brand" value="${esc(state.overrides.brand)}" placeholder="选填">
               </div>
               <div class="sp-bdl-field">
                 <label class="sp-bdl-label">发货地</label>
-                <input class="sp-bdl-input" type="text" data-field="deliverFrom" value="${esc(state.overrides.deliverFrom)}" placeholder="如：浙江 杭州">
+                <input class="sp-bdl-input" type="text" data-field="deliverFrom" value="${esc(state.overrides.deliverFrom)}" placeholder="选填">
               </div>
               <div class="sp-bdl-field">
-                <label class="sp-bdl-label">SKU 维度结构</label>
-                <input class="sp-bdl-input" type="text" value="${esc(draft.skuDimensionKeys.length ? draft.skuDimensionKeys.join(' × ') + `（${draft.skuAudit.total} 项）` : `${draft.skuAudit.total} 项`)}" readonly>
+                <label class="sp-bdl-label">SKU</label>
+                <input class="sp-bdl-input" type="text" value="${esc(draft.skuDimensionKeys.length ? draft.skuDimensionKeys.join(' × ') + `（${draft.skuAudit.total}）` : `${draft.skuAudit.total} 项`)}" readonly>
               </div>
             </div>
             <button type="button" class="sp-bdl-more-toggle" data-act="toggle-attrs">
-              ${state.showMoreAttrs ? '▾ 收起自定义补充属性' : '▸ 展开自定义补充属性（材质 / 成分 / 尺码说明等）'}
+              ${state.showMoreAttrs ? '▾ 收起属性' : '+ 补充属性'}
             </button>
             ${state.showMoreAttrs ? `
               <div class="sp-bdl-field" style="margin-top:8px;">
-                <textarea class="sp-bdl-textarea" rows="3" data-field="customAttrs" placeholder="每行一条，格式「属性名:属性值」，例如：&#10;面料材质:100%棉&#10;执行标准:GB 18401-2010 B类">${esc(state.overrides.customAttrs)}</textarea>
+                <textarea class="sp-bdl-textarea" rows="3" data-field="customAttrs" placeholder="属性名:属性值（每行一条）">${esc(state.overrides.customAttrs)}</textarea>
               </div>
             ` : ''}
           </div>
 
-          <!-- 4. 预检清单与阻断提示 -->
-          <div class="sp-bdl-sec">
-            <div class="sp-bdl-sec-hd">
-              <b>预检审计清单</b>
-              <span class="sub">${preflight.blockers.length ? `共发现 ${preflight.blockers.length} 项待关注` : '核心契约校验全部通过'}</span>
-            </div>
-            ${preflight.blockers.length ? `
+          <!-- 4. 待处理提示（仅存在问题时显示） -->
+          ${preflight.blockers.length ? `
+            <div class="sp-bdl-sec">
+              <div class="sp-bdl-sec-hd">
+                <b>待处理</b>
+                <span class="sub">${preflight.blockers.length} 项</span>
+              </div>
               <div class="sp-bdl-blockers">
                 ${preflight.blockers.map((b) => `
-                  <div class="sp-bdl-issue is-${esc(b.severity)}">
+                  <div class="sp-bdl-issue is-${esc(b.severity)}" title="${esc(b.suggestion || '')}">
                     <div class="sp-bdl-issue-main">
                       <div class="sp-bdl-issue-hd">
                         <span class="sp-bdl-tag is-${esc(b.severity)}">${esc(sevLabel[b.severity] || '提示')}</span>
                         <span>${esc(b.field)}：${esc(b.message)}</span>
                       </div>
-                      <div class="sp-bdl-issue-sub">建议：${esc(b.suggestion)}</div>
                     </div>
-                    ${b.autoFix ? `<button type="button" class="sp-bdl-chip-btn" data-fix="${esc(b.autoFix)}">一键修复</button>` : ''}
+                    ${b.autoFix ? `<button type="button" class="sp-bdl-chip-btn" data-fix="${esc(b.autoFix)}">修复</button>` : ''}
                   </div>
                 `).join('')}
               </div>
-            ` : '<div class="sp-bdl-empty-ok">✓ 所有必填与规范校验均已就绪，可直接生成发品素材包。</div>'}
-          </div>
+            </div>
+          ` : ''}
 
-          <!-- 5. 打包素材与规范化处理 -->
+          <!-- 5. 素材与打包 -->
           <div class="sp-bdl-sec">
             <div class="sp-bdl-sec-hd">
-              <b>素材范围与出包规范</b>
+              <b>素材与打包</b>
               ${(!detailCount && typeof ensureDesc === 'function')
-                ? `<button type="button" class="sp-bdl-chip-btn" data-act="fetch-desc" ${state.fetchingDesc ? 'disabled' : ''}>${state.fetchingDesc ? '正在补采详情图…' : '↻ 自动补采详情图'}</button>`
-                : `<span class="sub">含商品信息.xlsx + product_draft.json + preflight_report.json + 离线预览页</span>`}
+                ? `<button type="button" class="sp-bdl-chip-btn" data-act="fetch-desc" ${state.fetchingDesc ? 'disabled' : ''}>${state.fetchingDesc ? '补采中…' : '↻ 补采详情图'}</button>`
+                : ''}
             </div>
             <div class="sp-bdl-assets">
               ${[
-                { k: 'includeMain', label: '商品主图', count: mainCount, unit: '张' },
-                { k: 'includeSku', label: 'SKU 规格图', count: skuPicCount, unit: '张' },
-                { k: 'includeDetail', label: '商品详情图', count: detailCount, unit: '张' },
-                { k: 'includeVideo', label: '商品视频', count: videoCount, unit: '个' }
+                { k: 'includeMain', label: '主图', count: mainCount, unit: '张' },
+                { k: 'includeSku', label: 'SKU图', count: skuPicCount, unit: '张' },
+                { k: 'includeDetail', label: '详情图', count: detailCount, unit: '张' },
+                { k: 'includeVideo', label: '视频', count: videoCount, unit: '个' }
               ].map((it) => `
                 <div class="sp-bdl-check-card ${state.options[it.k] ? 'is-on' : ''} ${it.count === 0 ? 'is-empty' : ''}" data-opt-toggle="${it.k}">
                   <span class="sp-bdl-cb">${CHECK_SVG}</span>
@@ -846,12 +843,12 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
             </div>
 
             <div class="sp-bdl-opts-row">
-              <span class="sp-bdl-label">主图尺寸规范化</span>
+              <span class="sp-bdl-label">主图尺寸</span>
               <div class="sp-bdl-seg">
                 ${[
-                  { v: 'original', l: '保留原图' },
-                  { v: '800', l: '800×800 白底方图' },
-                  { v: '1000', l: '1000×1000 白底方图' }
+                  { v: 'original', l: '原图' },
+                  { v: '800', l: '800×800' },
+                  { v: '1000', l: '1000×1000' }
                 ].map((opt) => `
                   <button type="button" class="${state.options.mainImageMode === opt.v ? 'is-on' : ''}" data-main-mode="${opt.v}">${opt.l}</button>
                 `).join('')}
@@ -859,24 +856,24 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
             </div>
 
             <div class="sp-bdl-toggles">
-              <div class="sp-bdl-toggle-row ${state.options.deduplicate ? 'is-on' : ''}" data-opt-toggle="deduplicate">
+              <div class="sp-bdl-toggle-row ${state.options.deduplicate ? 'is-on' : ''}" data-opt-toggle="deduplicate" title="按文件字节自动合并重复图片，优先保留主图">
                 <span class="sp-bdl-cb">${CHECK_SVG}</span>
-                <span>按文件字节自动去重（跨组优先留主图，输出去重说明.txt）</span>
+                <span>图片去重</span>
               </div>
-              <div class="sp-bdl-toggle-row ${state.options.includeStitch ? 'is-on' : ''}" data-opt-toggle="includeStitch">
+              <div class="sp-bdl-toggle-row ${state.options.includeStitch ? 'is-on' : ''}" data-opt-toggle="includeStitch" title="基于已下载详情图本地拼接，无需二次下载">
                 <span class="sp-bdl-cb">${CHECK_SVG}</span>
-                <span>附带详情拼接长图（宽 ${spec.detailWidth}px，零重复下载）</span>
+                <span>拼接详情长图（${spec.detailWidth}px）</span>
               </div>
             </div>
           </div>
         </div>
 
         <footer class="sp-bdl-ft">
-          <span class="sp-bdl-ft-note">${esc(preflight.complianceNotice)}</span>
+          <span class="sp-bdl-ft-note" title="${esc(preflight.complianceNotice)}">含信息表与预览页，上架前请核对版权与库存</span>
           <div class="sp-bdl-ft-acts">
             <button type="button" class="sp-bdl-btn" data-act="close">取消</button>
             <button type="button" class="sp-bdl-btn primary" data-act="export" ${state.exporting ? 'disabled' : ''}>
-              ${state.exporting ? '正在生成…' : `生成发品素材包 (.zip)`}
+              ${state.exporting ? '打包中…' : '导出素材包'}
             </button>
           </div>
         </footer>

@@ -433,17 +433,17 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
     blockers.push({
       type: 'required_asset',
       severity: 'blocking',
-      field: '商品主图',
-      message: '未采集到任何商品主图，无法构成有效发品素材包',
-      suggestion: '请确认商品详情页图片已加载完毕，刷新面板后重试'
+      field: '主图',
+      message: '未采集到主图',
+      suggestion: '请确认商品页图片已加载完毕，刷新面板后重试'
     });
   } else if (draft.assets.mainImages.length < spec.minMainPics) {
     blockers.push({
       type: 'required_asset',
       severity: 'warning',
-      field: '商品主图',
-      message: `当前仅 ${draft.assets.mainImages.length} 张主图，低于 ${spec.name} 建议的 ${spec.minMainPics} 张`,
-      suggestion: '可正常导出，建议发品前补充不同角度/卖点主图'
+      field: '主图',
+      message: `仅 ${draft.assets.mainImages.length} 张（建议 ≥${spec.minMainPics} 张）`,
+      suggestion: '可正常导出，发品前建议补充多角度主图'
     });
   }
 
@@ -451,9 +451,9 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
     blockers.push({
       type: 'required_asset',
       severity: 'warning',
-      field: '商品详情图',
-      message: '当前详情图为空（页面可能仍在懒加载详情模块）',
-      suggestion: '点击导出时会自动等待详情图接口返回；若仍为空可在详情页稍作滚动后再导'
+      field: '详情图',
+      message: '暂未采集到详情图',
+      suggestion: '可点下方「补采详情图」，或导出时自动等待详情接口返回'
     });
   }
 
@@ -462,32 +462,32 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
     blockers.push({
       type: 'source_fact',
       severity: 'blocking',
-      field: '商品标题',
-      message: '商品标题为空',
-      suggestion: '请在下方填写目标平台发品标题'
+      field: '标题',
+      message: '标题为空',
+      suggestion: '请填写目标平台发品标题'
     });
   } else {
     if (titleDiag.banned.length) {
       blockers.push({
         type: 'compliance_fact',
         severity: 'warning',
-        field: '商品标题',
-        message: `检测到 ${titleDiag.banned.length} 个常见敏感/极限词：${titleDiag.banned.slice(0, 5).join('、')}`,
-        suggestion: '点击「一键清洗违禁词」自动剔除，避免上架审核驳回',
+        field: '标题',
+        message: `含敏感词：${titleDiag.banned.slice(0, 4).join('、')}`,
+        suggestion: '点击「修复」自动剔除常见广告法极限词',
         autoFix: 'clean-banned'
       });
-      safeFixes.push({ id: 'clean-banned', label: '一键清洗标题违禁词' });
+      safeFixes.push({ id: 'clean-banned', label: '清洗违禁词' });
     }
     if (titleLen > spec.titleMax) {
       blockers.push({
         type: 'title_limit',
         severity: 'warning',
-        field: '商品标题',
-        message: `当前标题 ${titleLen}/${spec.titleMax} ${spec.titleUnitLabel}，超出 ${spec.name} 上限会被截断`,
-        suggestion: `点击「按 ${spec.titleMax} ${spec.titleUnitLabel} 裁剪」或手工精简核心词`,
+        field: '标题',
+        message: `超出上限（${titleLen}/${spec.titleMax} ${spec.titleUnitLabel}）`,
+        suggestion: `点击「修复」按 ${spec.titleMax} ${spec.titleUnitLabel} 自动裁剪`,
         autoFix: 'trim-title'
       });
-      safeFixes.push({ id: 'trim-title', label: `按 ${spec.titleMax}${spec.titleUnitLabel} 智能裁剪标题` });
+      safeFixes.push({ id: 'trim-title', label: `裁剪至 ${spec.titleMax} ${spec.titleUnitLabel}` });
     }
   }
 
@@ -496,18 +496,18 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
     blockers.push({
       type: 'source_fact',
       severity: 'warning',
-      field: '销售价',
-      message: '未提取到有效参考售价',
-      suggestion: '请在下方手动填写建议发品售价（系统绝不虚构价格）'
+      field: '售价',
+      message: '未识别到售价',
+      suggestion: '请手动补充参考售价'
     });
   }
   if (!draft.category) {
     blockers.push({
       type: 'source_fact',
       severity: 'warning',
-      field: '所属类目',
-      message: '未识别到商品类目路径',
-      suggestion: '发品前请在目标平台后台手动确认叶子类目，或在此补充类目备注'
+      field: '类目',
+      message: '未识别到类目',
+      suggestion: '上架前请在目标平台确认叶子类目，或在此补充'
     });
   }
 
@@ -516,27 +516,27 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
     blockers.push({
       type: 'sku_audit',
       severity: 'warning',
-      field: 'SKU明细',
-      message: `检测到 ${draft.skuAudit.duplicateCombos} 条规格组合重复，导出表已标出`,
-      suggestion: '发品前请在「SKU明细」表中核对并去重，系统未做无证据笛卡尔积'
+      field: 'SKU',
+      message: `${draft.skuAudit.duplicateCombos} 条规格重复`,
+      suggestion: '导出表已标出，请在「SKU明细」核对去重'
     });
   }
   if (draft.skuAudit.missingPrice > 0 && draft.skus.length > 0) {
     blockers.push({
       type: 'sku_audit',
       severity: 'warning',
-      field: 'SKU价格',
-      message: `有 ${draft.skuAudit.missingPrice}/${draft.skus.length} 个 SKU 未拿到单独价格`,
-      suggestion: '导入后台前请按实际成本核对每个 SKU 定价'
+      field: 'SKU',
+      message: `${draft.skuAudit.missingPrice}/${draft.skus.length} 项缺独立价格`,
+      suggestion: '导入后台前请核对各 SKU 售价'
     });
   }
   if (draft.skuAudit.normHints > 0) {
     blockers.push({
       type: 'pending_confirmation',
       severity: 'info',
-      field: 'SKU规格归一',
-      message: `有 ${draft.skuAudit.normHints} 处尺码/规格可标准化（如 XXL→2XL、剥离体重建议），已写入「归一建议」列`,
-      suggestion: '原始来源规格已保留，请按目标平台规范确认是否采纳'
+      field: 'SKU',
+      message: `${draft.skuAudit.normHints} 处尺码可标准化`,
+      suggestion: '如 XXL→2XL、剥离体重建议，已写入「归一建议」列供核对'
     });
   }
 
