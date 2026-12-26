@@ -19,6 +19,7 @@ import {
   exportProductBundle
 } from '../core/bundle.js';
 import { openTaskModal } from './modal.js';
+import { resolveCategoryName } from '../core/categories.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -617,10 +618,16 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
     targetPlatform: guessDefaultPlatform(rawData),
     overrides: {
       title: String(rawData.title || '').trim(),
-      category: String(rawData.category || '').trim(),
+      category: resolveCategoryName({
+        category: rawData.category,
+        categoryId: ex.categoryId,
+        rootCategoryId: ex.rootCategoryId,
+        title: rawData.title,
+        attrs: ex.attrs || ex.params
+      }),
       price: String(rawData.price || '').trim(),
       itemNo: String(ex.itemNo || '').trim(),
-      brand: '',
+      brand: String(ex.brand || '').trim(),
       deliverFrom: String(ex.deliverFrom || '').trim(),
       customAttrs: ''
     },

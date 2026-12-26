@@ -9,6 +9,7 @@
  */
 import { makeAdapter } from './_generic.js';
 import { formatPicUrl, callPage, callMtop } from '../core/util.js';
+import { resolveCategoryName } from '../core/categories.js';
 
 function aliPic(raw) {
   let t = String(raw || '').trim();
@@ -173,6 +174,16 @@ base.extract = async function () {
       if (shopUrl) r.extra.shopUrl = shopUrl.startsWith('//') ? 'https:' + shopUrl : shopUrl;
       if (baseInfo.sellerLoginId) r.extra.sellerNick = baseInfo.sellerLoginId;
       if (baseInfo.sellerMemberId) r.extra.shopId = String(baseInfo.sellerMemberId);
+      if (!r.category) {
+        const catPath = [baseInfo.rootCategoryName, baseInfo.categoryName || baseInfo.leafCatName || baseInfo.catName]
+          .filter(Boolean).join(' > ');
+        r.category = resolveCategoryName({
+          category: catPath,
+          categoryId: baseInfo.categoryId || baseInfo.leafCatId,
+          rootCategoryId: baseInfo.rootCategoryId,
+          title: r.title
+        });
+      }
 
       const card = {
         platform: '1688',

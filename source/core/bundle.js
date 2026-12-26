@@ -10,6 +10,7 @@
  *   6. exportProductBundle()：抓取素材 → 可选 Canvas 方图规范化 / 长图拼接 → 字节去重 → 打包 ZIP
  */
 import { BANNED_WORDS, titleBytes, analyzeTitle, extractRoots } from './suggest.js';
+import { resolveCategoryName } from './categories.js';
 import { fetchBlob, safePath } from './downloader.js';
 import { buildMultiSheetXlsxBytes } from './xlsx.js';
 import { createZip, blobToBytes } from './zip.js';
@@ -349,10 +350,17 @@ export function buildProductDraft(rawData, overrides = {}) {
   const price = overrides.price != null && String(overrides.price).trim() !== ''
     ? String(overrides.price).trim()
     : String(d.price || '').trim();
-  const category = overrides.category != null ? String(overrides.category).trim() : String(d.category || '').trim();
+  const rawCategory = overrides.category != null ? String(overrides.category).trim() : String(d.category || '').trim();
+  const category = resolveCategoryName({
+    category: rawCategory,
+    categoryId: ex.categoryId,
+    rootCategoryId: ex.rootCategoryId,
+    title,
+    attrs: ex.attrs || ex.params
+  });
   const itemNo = overrides.itemNo != null ? String(overrides.itemNo).trim() : String(ex.itemNo || '').trim();
   const deliverFrom = overrides.deliverFrom != null ? String(overrides.deliverFrom).trim() : String(ex.deliverFrom || '').trim();
-  const brand = overrides.brand != null ? String(overrides.brand).trim() : '';
+  const brand = overrides.brand != null ? String(overrides.brand).trim() : String(ex.brand || '').trim();
 
   const mainImages = Array.from(new Set((d.images || []).filter(Boolean)));
   const detailImages = Array.from(new Set((d.descImages || []).filter(Boolean)));

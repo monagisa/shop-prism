@@ -7,6 +7,7 @@
  *   3) 详情图 descUrl 远程抓取 + 正则提取
  */
 import { pickText, formatPicUrl, safeName, callMtop, callPage, callBackground } from '../core/util.js';
+import { resolveCategoryName } from '../core/categories.js';
 
 /* 好评率：可能是 "98.6%"、98.6、0.986，或 {rateText:"近3个月好评率高达100.0%"} */
 function pickFavRate(v) {
@@ -89,23 +90,61 @@ async function collectExtra(itemId) {
     const pr = pd.price || {};
     out.price = pr.priceText || '';
     out.pdSold = (pd.item && pd.item.sold) || '';
-    out.category = (pd.crumbs || []).filter(Boolean).join(' > ');
+    if (pd.item && pd.item.categoryId) out.categoryId = String(pd.item.categoryId);
+    if (pd.item && pd.item.rootCategoryId) out.rootCategoryId = String(pd.item.rootCategoryId);
+    const itemCatName = [pd.item && pd.item.rootCategoryName, pd.item && pd.item.categoryName].filter(Boolean).join(' > ');
+    out.category = (pd.crumbs || []).filter(Boolean).join(' > ') || itemCatName;
+    if (Array.isArray(pd.props) && pd.props.length) out.attrs = pd.props;
   }
 
-  /* 收藏人数 / 类目 ID：走 mtop 详情接口（页面主世界代发，自带签名）。
-     页面 DOM 上并不展示"收藏多少"，只能接口拿；类目名页面也没有，先落 ID。 */
+  /* 收藏人数 / 类目 ID / 商品参数：走 mtop 详情接口（页面主世界代发，自带签名）。 */
   if (itemId) {
     try {
       const r = await callMtop('mtop.taobao.detail.getdetail', '6.0', { itemNumId: String(itemId) }, 12000);
-      const it = (r && r.ok && r.data && r.data.data && r.data.data.item) || null;
+      const dataNode = (r && r.ok && r.data && r.data.data) || null;
+      const it = (dataNode && dataNode.item) || null;
       if (it) {
         if (it.favcount != null && it.favcount !== '') out.favCount = String(it.favcount);
         if (it.categoryId) out.categoryId = String(it.categoryId);
         if (it.rootCategoryId) out.rootCategoryId = String(it.rootCategoryId);
+        if (!out.category && (it.categoryName || it.rootCategoryName)) {
+          out.category = [it.rootCategoryName, it.categoryName].filter(Boolean).join(' > ');
+        }
         if (it.skuText && !out.skuProps) out.skuProps = String(it.skuText).trim();
+      }
+      const gp = dataNode && dataNode.props && dataNode.props.groupProps;
+      if (Array.isArray(gp) && gp.length) {
+        const attrs = Array.isArray(out.attrs) ? [...out.attrs] : [];
+        const seenAttr = new Set(attrs.map((a) => a.name));
+        gp.forEach((grp) => {
+          if (!grp || typeof grp !== 'object') return;
+          Object.values(grp).forEach((arr) => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach((pair) => {
+              if (!pair || typeof pair !== 'object') return;
+              Object.entries(pair).forEach(([k, v]) => {
+                const kk = String(k || '').trim();
+                const vv = String(v == null ? '' : v).trim();
+                if (kk && vv && !seenAttr.has(kk)) {
+                  seenAttr.add(kk);
+                  attrs.push({ name: kk, value: vv });
+                }
+              });
+            });
+          });
+        });
+        out.attrs = attrs.slice(0, 60);
       }
     } catch (e) {
       /* 接口不可用就退回到 DOM / 页面数据 */
+    }
+  }
+
+  /* 从商品参数回填品牌 / 货号，便于发品素材包自动带出 */
+  if (Array.isArray(out.attrs)) {
+    for (const a of out.attrs) {
+      if (!out.brand && /^品牌$/.test(a.name) && a.value && !/^(other|其他|无品牌)$/i.test(a.value)) out.brand = a.value;
+      if (!out.itemNo && /^(货号|款号|商品编号)$/.test(a.name) && a.value) out.itemNo = a.value;
     }
   }
 
@@ -122,12 +161,14 @@ async function collectExtra(itemId) {
   out.askCnt = g(/([\d.]+\s*万?\+?)\s*个问题/) || g(/问大家[^\d]{0,6}([\d.]+\s*万?\+?)/) || g(/([\d.]+\s*万?\+?)\s*人问/);
   out.repeatBuyer = g(/回头客\s*([\d.]+\s*万?\+?)\s*人/);
   out.addCart = g(/([\d.]+\s*万?\+?)\s*人加购/);
-  /* 类目兜底：面包屑优先，其次落类目编号 */
-  if (!out.category && out.categoryId) {
-    out.category = out.rootCategoryId && out.rootCategoryId !== out.categoryId
-      ? `${out.rootCategoryId} > ${out.categoryId}`
-      : out.categoryId;
-  }
+  /* 类目兜底：面包屑/接口中文名优先，否则将淘宝类目 ID 精确映射为中文 */
+  out.category = resolveCategoryName({
+    category: out.category,
+    categoryId: out.categoryId,
+    rootCategoryId: out.rootCategoryId,
+    title: (pd && pd.item && pd.item.title) || document.title || '',
+    attrs: out.attrs
+  });
   return out;
 }
 

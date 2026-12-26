@@ -263,12 +263,54 @@
         imageUrl: image
       };
     });
+    const pickProps = () => {
+      const out = [];
+      const seen = new Set();
+      const push = (k, v) => {
+        const kk = String(k || '').trim();
+        const vv = String(v == null ? '' : v).trim();
+        if (!kk || !vv || seen.has(kk)) return;
+        seen.add(kk);
+        out.push({ name: kk, value: vv });
+      };
+      const extInfos = cvo.extensionInfoVO && cvo.extensionInfoVO.infos;
+      if (Array.isArray(extInfos)) {
+        extInfos.forEach((g) => {
+          if (g && Array.isArray(g.items)) {
+            g.items.forEach((it) => {
+              if (it && it.title) push(it.title, Array.isArray(it.text) ? it.text.join(' ') : (it.text || it.value || ''));
+            });
+          } else if (g && g.title && (g.text || g.value)) {
+            push(g.title, Array.isArray(g.text) ? g.text.join(' ') : (g.text || g.value));
+          }
+        });
+      }
+      const gp = res.props && res.props.groupProps;
+      if (Array.isArray(gp)) {
+        gp.forEach((grp) => {
+          if (!grp || typeof grp !== 'object') return;
+          Object.values(grp).forEach((arr) => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach((pair) => {
+              if (pair && typeof pair === 'object') {
+                Object.entries(pair).forEach(([k, v]) => push(k, v));
+              }
+            });
+          });
+        });
+      }
+      return out.slice(0, 60);
+    };
     return {
       item: {
         itemId: item.itemId, title: item.title, spuId: item.spuId,
         sold: item.vagueSellCount, commentCount: (res.componentsVO && res.componentsVO.rateVO && res.componentsVO.rateVO.totalCount) || '',
+        categoryId: item.categoryId || '', rootCategoryId: item.rootCategoryId || '',
+        categoryName: item.categoryName || item.catName || '',
+        rootCategoryName: item.rootCategoryName || '',
         images: Array.isArray(item.images) ? item.images.slice(0, 30) : []
       },
+      props: pickProps(),
       seller: {
         sellerNick: seller.sellerNick, shopName: seller.shopName,
         pcShopUrl: seller.pcShopUrl, sellerId: seller.sellerId, sellerType: seller.sellerType
