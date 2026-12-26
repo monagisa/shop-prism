@@ -11,6 +11,7 @@
  */
 import { BANNED_WORDS, titleBytes, analyzeTitle, extractRoots } from './suggest.js';
 import { resolveCategoryName } from './categories.js';
+import { recallTargetCategories, getTargetFieldSpec, mapFactsToFieldSpec } from './fieldspec.js';
 import { fetchBlob, safePath } from './downloader.js';
 import { buildMultiSheetXlsxBytes } from './xlsx.js';
 import { createZip, blobToBytes } from './zip.js';
@@ -417,25 +418,42 @@ export function buildProductDraft(rawData, overrides = {}) {
 }
 
 /* ==========================================================================
-   4. Preflight Gate（双指标预检 + 分类 Blockers + 三态门禁）
+   4. Preflight Gate（目标平台独立召回 + FieldSpec 逐格校验 + 双指标 + 三态门禁）
    ========================================================================== */
 export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
   const spec = getTargetSpec(targetKey);
   const titleDiag = analyzeTitle(draft.title);
   const titleLen = measureTitleLen(draft.title, spec);
 
+  /* 目标平台独立召回 Top-3 候选叶子类目（绝不直接套用来源平台 catId） */
+  const recall = recallTargetCategories(draft, spec.key, 3);
+  const chosenLeafId = opts.selectedLeafId || recall.recommendedId;
+  const fieldSpec = getTargetFieldSpec(spec.key, chosenLeafId);
+  const mappedFields = mapFactsToFieldSpec(draft, fieldSpec, opts.fieldOverrides || {});
+  const leafConfirmed = Boolean(recall.locked || opts.leafConfirmed);
+
   const blockers = [];
   const safeFixes = [];
 
-  /* 必填检查项清单（用于双指标计算：physicalFilled vs verifiedFact） */
+  /* 必填检查项清单（核心资产 + 目标平台叶子类目 + 该类目 FieldSpec 必填属性） */
   const checks = [
     { key: 'title', label: '商品标题', filled: Boolean(draft.title), verified: Boolean(draft.title) && titleDiag.banned.length === 0 && titleLen <= spec.titleMax },
     { key: 'price', label: '商品价格', filled: Number.isFinite(parsePriceNum(draft.price)), verified: Number.isFinite(parsePriceNum(draft.price)) },
     { key: 'mainImages', label: '商品主图', filled: draft.assets.mainImages.length > 0, verified: draft.assets.mainImages.length >= spec.minMainPics },
     { key: 'detailImages', label: '商品详情图', filled: draft.assets.detailImages.length > 0, verified: draft.assets.detailImages.length >= spec.minDetailPics },
-    { key: 'category', label: '所属类目', filled: Boolean(draft.category), verified: Boolean(draft.category) },
+    { key: 'targetLeaf', label: `${spec.shortName}叶子类目`, filled: Boolean(fieldSpec.leaf && fieldSpec.leaf.id), verified: leafConfirmed && fieldSpec.leaf.domain !== 'general' },
     { key: 'skus', label: 'SKU / 规格', filled: draft.skus.length > 0, verified: draft.skuAudit.healthy }
   ];
+
+  /* 纳入该目标平台 × 叶子类目的 FieldSpec 必填字段（逐格校验） */
+  mappedFields.filter((f) => f.required).forEach((f) => {
+    checks.push({
+      key: `fs:${f.key}`,
+      label: f.label,
+      filled: Boolean(f.value),
+      verified: f.status === 'verified'
+    });
+  });
 
   /* 1. 必传素材校验 */
   if (!draft.assets.mainImages.length) {
@@ -500,7 +518,39 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
     }
   }
 
-  /* 3. 来源事实校验 */
+  /* 3. 目标叶子类目确认校验 */
+  if (!leafConfirmed || fieldSpec.leaf.domain === 'general') {
+    blockers.push({
+      type: 'target_category',
+      severity: 'warning',
+      field: `${spec.shortName}类目`,
+      message: fieldSpec.leaf.domain === 'general' ? '未命中细分叶子类目' : '有多个候选类目，待确认',
+      suggestion: `请从 ${spec.shortName} 候选类目中点选确认目标叶子`
+    });
+  }
+
+  /* 4. 目标平台 FieldSpec 必填属性逐格校验 */
+  mappedFields.forEach((f) => {
+    if (f.required && f.status === 'missing') {
+      blockers.push({
+        type: 'fieldspec_required',
+        severity: 'warning',
+        field: f.label,
+        message: `${spec.shortName}必填属性缺失`,
+        suggestion: f.note || `请在当前平台补填「${f.label}」`
+      });
+    } else if (f.required && f.status === 'inferred') {
+      blockers.push({
+        type: 'pending_confirmation',
+        severity: 'info',
+        field: f.label,
+        message: `「${f.value}」为自动提取，待核对`,
+        suggestion: f.note || `请确认「${f.label}」是否符合 ${spec.shortName} 类目枚举`
+      });
+    }
+  });
+
+  /* 5. 来源事实校验 */
   if (!Number.isFinite(parsePriceNum(draft.price))) {
     blockers.push({
       type: 'source_fact',
@@ -510,17 +560,8 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
       suggestion: '请手动补充参考售价'
     });
   }
-  if (!draft.category) {
-    blockers.push({
-      type: 'source_fact',
-      severity: 'warning',
-      field: '类目',
-      message: '未识别到类目',
-      suggestion: '上架前请在目标平台确认叶子类目，或在此补充'
-    });
-  }
 
-  /* 4. SKU 矩阵审计 */
+  /* 6. SKU 矩阵审计 */
   if (draft.skuAudit.duplicateCombos > 0) {
     blockers.push({
       type: 'sku_audit',
@@ -549,7 +590,7 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
     });
   }
 
-  /* 5. 固定合规提醒（URL 来源始终提醒核查品牌/授权/侵权风险） */
+  /* 7. 固定合规提醒 */
   const complianceNotice = '本素材包由来源商品页自动整理生成：系统不编造品牌授权、质检证书或尺码三围；正式上架前请务必核实知识产权、商标版权、真实库存与平台类目合规要求。';
 
   const filledCount = checks.filter((c) => c.filled).length;
@@ -562,9 +603,20 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
   const gate = hasBlocking ? 'BLOCKED' : (hasWarning ? 'NEEDS_CONFIRMATION' : 'READY');
 
   return {
-    schemaVersion: 'shopprism.preflight.v1',
+    schemaVersion: 'shopprism.preflight.v2',
     targetPlatform: spec.key,
     targetPlatformName: spec.name,
+    targetShortName: spec.shortName,
+    recall,
+    targetLeaf: fieldSpec.leaf,
+    leafConfirmed,
+    fieldSpec: {
+      specId: fieldSpec.specId,
+      leafId: fieldSpec.leaf.id,
+      leafPath: fieldSpec.leaf.path,
+      domain: fieldSpec.leaf.domain
+    },
+    mappedFields,
     gate,
     gateLabel: gate === 'READY' ? '可直接交付发品' : (gate === 'NEEDS_CONFIRMATION' ? '存在待确认项（可导出）' : '存在必填阻断项'),
     metrics: {
@@ -589,6 +641,37 @@ export function runPreflight(draft, targetKey = 'taobao', opts = {}) {
       includeStitch: Boolean(opts.includeStitch),
       stitchWidth: Number(opts.stitchWidth) || spec.detailWidth
     }
+  };
+}
+
+/**
+ * 多目标平台并行预检（同一次来源采集，分别对每个目标平台独立召回叶子类目与校验 FieldSpec）
+ * @param {object} draft
+ * @param {Array<{targetKey:string, selectedLeafId?:string, leafConfirmed?:boolean, fieldOverrides?:object}>} targetConfigs
+ * @param {object} commonOpts
+ */
+export function runMultiTargetPreflight(draft, targetConfigs = [], commonOpts = {}) {
+  const list = (Array.isArray(targetConfigs) && targetConfigs.length)
+    ? targetConfigs
+    : [{ targetKey: 'taobao' }];
+  const targets = list.map((cfg) => runPreflight(draft, cfg.targetKey, {
+    ...commonOpts,
+    selectedLeafId: cfg.selectedLeafId,
+    leafConfirmed: cfg.leafConfirmed,
+    fieldOverrides: cfg.fieldOverrides
+  }));
+
+  const hasBlocked = targets.some((t) => t.gate === 'BLOCKED');
+  const hasWarn = targets.some((t) => t.gate === 'NEEDS_CONFIRMATION');
+  const overallGate = hasBlocked ? 'BLOCKED' : (hasWarn ? 'NEEDS_CONFIRMATION' : 'READY');
+
+  return {
+    schemaVersion: 'shopprism.multi-preflight.v1',
+    multiTarget: targets.length > 1,
+    targetKeys: targets.map((t) => t.targetPlatform),
+    overallGate,
+    targets,
+    complianceNotice: targets[0].complianceNotice
   };
 }
 
@@ -734,48 +817,64 @@ async function stitchFromBlobs(blobs, targetWidth = 750, quality = 0.92) {
 }
 
 /* ==========================================================================
-   7. 4 工作表发品工作簿（商品信息.xlsx）+ 离线审包总览 HTML
+   7. 按目标平台独立投影的发品工作簿（商品信息.xlsx）+ 离线审包总览 HTML
    ========================================================================== */
-export function buildBundleWorkbookSheets(draft, preflight, assetSummary = {}, dedupMappings = []) {
-  const spec = getTargetSpec(preflight.targetPlatform);
+function normalizeTargetReports(preflightOrMulti) {
+  if (preflightOrMulti && Array.isArray(preflightOrMulti.targets) && preflightOrMulti.targets.length) {
+    return preflightOrMulti.targets;
+  }
+  return preflightOrMulti ? [preflightOrMulti] : [];
+}
+
+const STATUS_LABEL = {
+  verified: '已验证',
+  inferred: '待确认',
+  missing: '缺失',
+  invalid: '异常'
+};
+
+export function buildBundleWorkbookSheets(draft, preflightOrMulti, assetSummary = {}, dedupMappings = []) {
+  const reports = normalizeTargetReports(preflightOrMulti);
   const dimKeys = draft.skuDimensionKeys || [];
+  const mainCnt = assetSummary.mainCount != null ? assetSummary.mainCount : draft.assets.mainImages.length;
+  const skuCnt = assetSummary.skuCount != null ? assetSummary.skuCount : draft.assets.skuImages.length;
+  const detailCnt = assetSummary.detailCount != null ? assetSummary.detailCount : draft.assets.detailImages.length;
+  const videoCnt = assetSummary.videoCount != null ? assetSummary.videoCount : draft.assets.videos.length;
 
-  /* Sheet 1：发品主表（目标平台投影字段 + 素材目录绑定） */
-  const mainSheet = {
-    name: '发品主表',
-    headers: [
-      '商品标识', '目标平台', '预检门禁', '商品标题', `标题长度(${spec.titleUnitLabel})`,
-      '所属类目', `参考售价(${spec.currency})`, '货号', '品牌', '发货地',
-      '主图目录', '主图数量', 'SKU图目录', 'SKU图数量', '详情图目录', '详情图数量', '视频数量',
-      '来源平台', '来源商品ID', '来源链接', '核心词根', '待确认与合规提示'
-    ],
-    rows: [[
-      draft.productId,
-      spec.name,
-      preflight.gateLabel,
-      draft.title,
-      `${preflight.metrics.titleLen}/${spec.titleMax}`,
-      draft.category || '',
-      draft.price || '',
-      draft.itemNo || '',
-      draft.brand || '',
-      draft.deliverFrom || '',
-      '商品主图/',
-      assetSummary.mainCount != null ? assetSummary.mainCount : draft.assets.mainImages.length,
-      'SKU规格图/',
-      assetSummary.skuCount != null ? assetSummary.skuCount : draft.assets.skuImages.length,
-      '商品详情图/',
-      assetSummary.detailCount != null ? assetSummary.detailCount : draft.assets.detailImages.length,
-      assetSummary.videoCount != null ? assetSummary.videoCount : draft.assets.videos.length,
-      draft.sourcePlatform,
-      draft.sourceItemId,
-      draft.sourceUrl,
-      preflight.metrics.roots.join(' / '),
-      preflight.complianceNotice
-    ]]
-  };
+  /* 按每个目标平台独立投影专属发品 Sheet（各自叶子类目、各自 FieldSpec 字段与枚举，绝不硬塞跨平台字段） */
+  const platformSheets = reports.map((pf) => {
+    const spec = getTargetSpec(pf.targetPlatform);
+    const leafPath = (pf.targetLeaf && pf.targetLeaf.path) || '';
+    const sheetName = `${spec.shortName}_发品表`.slice(0, 31);
+    const titleFit = pf.metrics.titleLen <= spec.titleMax;
+    const rows = [
+      ['目标平台', '系统', spec.name, '目标契约', '已验证', `上限 ${spec.titleMax}${spec.titleUnitLabel} · 主图 ${spec.recMainSize}px`],
+      ['目标叶子类目', '必填', leafPath, pf.leafConfirmed ? '目标树确认' : '候选待确认', pf.leafConfirmed ? '已验证' : '待确认', `FieldSpec: ${(pf.fieldSpec && pf.fieldSpec.specId) || ''}`],
+      ['商品标题', '必填', draft.title || '', draft.titleEdited ? '人工编辑' : '来源采集', titleFit ? '已验证' : '待确认', `${pf.metrics.titleLen}/${spec.titleMax} ${spec.titleUnitLabel}`],
+      [`销售价(${spec.currency})`, '必填', draft.price || '', '来源事实', Number.isFinite(parsePriceNum(draft.price)) ? '已验证' : '缺失', ''],
+      ['商品主图目录', '必填', `商品主图/ (${mainCnt}张)`, '素材打包', mainCnt >= spec.minMainPics ? '已验证' : (mainCnt ? '待确认' : '缺失'), `建议 ≥${spec.minMainPics} 张`],
+      ['SKU规格图目录', '选填', `SKU规格图/ (${skuCnt}张)`, '素材打包', '已验证', '独立保留不跨组去重'],
+      ['商品详情图目录', '必填', `商品详情图/ (${detailCnt}张)`, '素材打包', detailCnt >= spec.minDetailPics ? '已验证' : '待确认', `建议宽 ${spec.detailWidth}px`],
+      ['商品视频目录', '选填', `商品视频/ (${videoCnt}个)`, '素材打包', '已验证', ''],
+      ...(pf.mappedFields || []).map((f) => [
+        f.label,
+        f.required ? '必填' : '选填',
+        f.value || '',
+        f.source || '',
+        STATUS_LABEL[f.status] || f.status,
+        f.note || (Array.isArray(f.options) && f.options.length ? `可选：${f.options.join(' / ')}` : '')
+      ]),
+      ['来源语义类目（仅参考）', '参考', draft.category || '', `${draft.sourcePlatform || '来源'}采集`, '已验证', '仅作来源参考，非目标平台 catId'],
+      ['来源商品链接', '参考', draft.sourceUrl || '', draft.sourcePlatform || '', '已验证', `来源ID: ${draft.sourceItemId || ''}`]
+    ];
+    return {
+      name: sheetName,
+      headers: ['字段名称', '是否必填', '填值', '数据来源', '校验状态', '平台枚举 / 说明'],
+      rows
+    };
+  });
 
-  /* Sheet 2：多维分列 SKU 明细 */
+  /* 共享 Sheet：多维分列 SKU 明细 */
   const skuImgPathByUrl = assetSummary.skuPathByUrl || {};
   const skuSheet = {
     name: 'SKU明细',
@@ -796,44 +895,62 @@ export function buildBundleWorkbookSheets(draft, preflight, assetSummary = {}, d
       : [['1', '', '单规格（来源未提供独立 SKU 矩阵）', ...dimKeys.map(() => ''), draft.price || '', '', '', '', '', '请发品时按实际库存填写']]
   };
 
-  /* Sheet 3：商品属性参数 */
+  /* 共享 Sheet：来源商品属性参数（完整保留来源事实） */
   const attrSheet = {
-    name: '商品属性参数',
+    name: '来源商品属性',
     headers: ['序号', '属性名称', '属性值', '数据来源'],
     rows: draft.attributes.length
       ? draft.attributes.map((a, i) => [i + 1, a.key, a.value, a.source])
-      : [['1', '提示', '来源页未提取到结构化属性参数，请在目标平台后台手动补全', '系统提示']]
+      : [['1', '提示', '来源页未提取到结构化属性参数', '系统提示']]
   };
 
-  /* Sheet 4：发布前预检与去重报告 */
-  const reportRows = [
-    ['预检门禁状态', preflight.gate, '门禁结论', preflight.gateLabel, `必填就绪率 ${preflight.metrics.requiredFillRate}% · 已验证事实率 ${preflight.metrics.verifiedFactRate}%`],
-    ...preflight.blockers.map((b) => [b.field, b.severity, b.type, b.message, b.suggestion]),
-    ...dedupMappings.map((m) => [m.group, 'info', 'image_dedup', `重复图合并：${m.removed}`, `保留原图：${m.kept}`]),
-    ['合规与风控声明', 'info', 'compliance_notice', preflight.complianceNotice, '正式提交上架前请人工复核']
-  ];
+  /* 共享 Sheet：分平台发布前预检与去重报告 */
+  const reportRows = [];
+  reports.forEach((pf) => {
+    const spec = getTargetSpec(pf.targetPlatform);
+    reportRows.push([
+      spec.shortName,
+      '预检门禁',
+      pf.gate,
+      'summary',
+      `${pf.gateLabel}（目标类目：${(pf.targetLeaf && pf.targetLeaf.path) || '未确认'}）`,
+      `必填覆盖 ${pf.metrics.requiredFillRate}% · 达标校验 ${pf.metrics.verifiedFactRate}%`
+    ]);
+    (pf.blockers || []).forEach((b) => {
+      reportRows.push([spec.shortName, b.field, b.severity, b.type, b.message, b.suggestion]);
+    });
+  });
+  dedupMappings.forEach((m) => {
+    reportRows.push(['共享素材', m.group, 'info', 'image_dedup', `重复图合并：${m.removed}`, `保留原图：${m.kept}`]);
+  });
+  if (reports[0]) {
+    reportRows.push(['通用', '合规声明', 'info', 'compliance_notice', reports[0].complianceNotice, '正式提交上架前请人工复核']);
+  }
+
   const reportSheet = {
     name: '发布前预检报告',
-    headers: ['检查项', '级别', '类型', '检查结果', '处理建议'],
+    headers: ['目标平台', '检查项', '级别', '类型', '检查结果', '处理建议'],
     rows: reportRows
   };
 
-  return [mainSheet, skuSheet, attrSheet, reportSheet];
+  return [...platformSheets, skuSheet, attrSheet, reportSheet];
 }
 
 const htmlEsc = (s) => String(s == null ? '' : s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** 生成离线双击即可审包的现代浅色通透总览页（00_发品预检总览.html） */
-export function buildPreviewHtml(draft, preflight, fileList = [], dedupInfo = {}) {
-  const spec = getTargetSpec(preflight.targetPlatform);
+/** 生成离线双击即可审包的多平台现代浅色总览页（00_发品预检总览.html） */
+export function buildPreviewHtml(draft, preflightOrMulti, fileList = [], dedupInfo = {}) {
+  const reports = normalizeTargetReports(preflightOrMulti);
+  const first = reports[0];
   const mainFiles = fileList.filter((f) => f.startsWith('商品主图/') && !f.endsWith('.txt'));
   const skuFiles = fileList.filter((f) => f.startsWith('SKU规格图/') && !f.endsWith('.txt'));
   const detailFiles = fileList.filter((f) => f.startsWith('商品详情图/') && !f.endsWith('.txt'));
   const stitchFiles = fileList.filter((f) => f.startsWith('商品详情长图/'));
 
-  const gateColor = preflight.gate === 'READY' ? '#059669' : (preflight.gate === 'BLOCKED' ? '#dc2626' : '#d97706');
-  const gateBg = preflight.gate === 'READY' ? '#ecfdf5' : (preflight.gate === 'BLOCKED' ? '#fef2f2' : '#fffbeb');
+  const gateStyle = (g) => g === 'READY'
+    ? { c: '#059669', bg: '#ecfdf5', txt: '预检通过' }
+    : (g === 'BLOCKED' ? { c: '#dc2626', bg: '#fef2f2', txt: '存在阻断' } : { c: '#d97706', bg: '#fffbeb', txt: '待确认' });
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -847,7 +964,7 @@ export function buildPreviewHtml(draft, preflight, fileList = [], dedupInfo = {}
   .wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
   .card{background:#fff;border:1px solid rgba(15,23,42,.08);border-radius:14px;padding:18px 20px;box-shadow:0 2px 10px rgba(15,23,42,.04)}
   .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:10px}
+  .brand{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
   .title{font-size:17px;font-weight:700;margin:10px 0 8px;color:#0f172a}
   .btn{height:30px;padding:0 12px;border-radius:8px;border:1px solid rgba(15,23,42,.14);background:#fff;color:#0f172a;font-size:12px;font-weight:500;cursor:pointer}
@@ -856,22 +973,28 @@ export function buildPreviewHtml(draft, preflight, fileList = [], dedupInfo = {}
   .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
   .kpi{background:#f8fafc;border:1px solid rgba(15,23,42,.06);border-radius:10px;padding:10px 12px}
   .kpi span{display:block;font-size:11.5px;color:#64748b}
-  .kpi b{font-size:18px;color:#0f172a;font-variant-numeric:tabular-nums}
+  .kpi b{font-size:16px;color:#0f172a;font-variant-numeric:tabular-nums}
   .sec-t{font-size:14px;font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:7px}
   .sec-t::before{content:"";width:3px;height:14px;border-radius:2px;background:#2563eb;display:inline-block}
-  .blk{display:flex;flex-direction:column;gap:8px}
-  .blk-item{padding:10px 12px;border-radius:10px;background:#f8fafc;border-left:3px solid #f59e0b}
+  .plat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+  .plat-box{background:#f8fafc;border:1px solid rgba(15,23,42,.08);border-radius:12px;padding:14px}
+  .plat-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .plat-leaf{font-size:12px;color:#334155;margin-bottom:10px}
+  .st-tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600}
+  .st-verified{background:#ecfdf5;color:#059669}
+  .st-inferred{background:#eff6ff;color:#2563eb}
+  .st-missing{background:#fffbeb;color:#b45309}
+  .blk{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .blk-item{padding:7px 10px;border-radius:8px;background:#fff;border-left:3px solid #f59e0b;font-size:12px}
   .blk-item.blocking{border-left-color:#ef4444;background:#fef2f2}
-  .blk-item.info{border-left-color:#2563eb;background:#eff6ff}
-  .blk-item b{font-size:12.5px}
-  .blk-item p{margin:3px 0 0;font-size:12px;color:#475569}
+  .blk-item.info{border-left-color:#2563eb}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
   .pic{background:#f8fafc;border:1px solid rgba(15,23,42,.08);border-radius:10px;overflow:hidden;text-decoration:none;color:inherit}
   .pic img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#fff}
   .pic span{display:block;padding:5px 7px;font-size:11px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  table{width:100%;border-collapse:collapse;font-size:12.5px}
-  th,td{padding:8px 10px;border-bottom:1px solid rgba(15,23,42,.07);text-align:left;vertical-align:top}
-  th{background:#f8fafc;color:#475569;font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:6px 8px;border-bottom:1px solid rgba(15,23,42,.07);text-align:left;vertical-align:top}
+  th{background:#f1f5f9;color:#475569;font-weight:600}
   .note{font-size:12px;color:#64748b;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-top:10px}
 </style>
 </head>
@@ -881,35 +1004,54 @@ export function buildPreviewHtml(draft, preflight, fileList = [], dedupInfo = {}
     <div class="hd">
       <div class="brand">
         <strong>ShopPrism 发品素材包</strong>
-        <span class="badge" style="background:#eff6ff;color:#2563eb">目标平台：${htmlEsc(spec.name)}</span>
-        <span class="badge" style="background:${gateBg};color:${gateColor}">${htmlEsc(preflight.gate)} · ${htmlEsc(preflight.gateLabel)}</span>
+        ${reports.map((pf) => `<span class="badge" style="background:#eff6ff;color:#2563eb">${htmlEsc(pf.targetShortName || pf.targetPlatformName)}</span>`).join('')}
       </div>
       <div style="display:flex;gap:8px">
-        <button class="btn pri" onclick="copyText(${JSON.stringify(draft.title || '')}, this)">复制发品标题</button>
+        <button class="btn pri" onclick="copyText(${JSON.stringify(draft.title || '')}, this)">复制标题</button>
         <button class="btn" onclick="copyText(${JSON.stringify(draft.sourceUrl || '')}, this)">复制来源链接</button>
       </div>
     </div>
     <div class="title">${htmlEsc(draft.title || '未命名商品')}</div>
     <div class="kpis">
-      <div class="kpi"><span>必填就绪率 / 已验证事实</span><b>${preflight.metrics.requiredFillRate}% / ${preflight.metrics.verifiedFactRate}%</b></div>
-      <div class="kpi"><span>参考售价</span><b>${draft.price ? htmlEsc(spec.currency + draft.price) : '未填写'}</b></div>
-      <div class="kpi"><span>素材统计</span><b>主图 ${mainFiles.length} · 详情 ${detailFiles.length} · SKU图 ${skuFiles.length}</b></div>
+      <div class="kpi"><span>来源平台 / 类目</span><b>${htmlEsc(draft.sourcePlatform || '—')}${draft.category ? ` · ${htmlEsc(draft.category)}` : ''}</b></div>
+      <div class="kpi"><span>参考售价</span><b>${draft.price ? htmlEsc(draft.price) : '未填写'}</b></div>
+      <div class="kpi"><span>素材数量</span><b>主图 ${mainFiles.length} · 详情 ${detailFiles.length} · SKU图 ${skuFiles.length}</b></div>
       <div class="kpi"><span>SKU 组合数</span><b>${draft.skus.length}</b></div>
     </div>
-    <div class="note">${htmlEsc(preflight.complianceNotice)}${dedupInfo.notice ? `<br/>${htmlEsc(dedupInfo.notice)}` : ''}</div>
+    <div class="note">${htmlEsc((first && first.complianceNotice) || '')}${dedupInfo.notice ? `<br/>${htmlEsc(dedupInfo.notice)}` : ''}</div>
   </div>
 
-  ${preflight.blockers.length ? `
   <div class="card">
-    <h2 class="sec-t">发布前预检项（${preflight.blockers.length}）</h2>
-    <div class="blk">
-      ${preflight.blockers.map((b) => `
-        <div class="blk-item ${htmlEsc(b.severity)}">
-          <b>[${htmlEsc(b.field)}] ${htmlEsc(b.message)}</b>
-          <p>建议：${htmlEsc(b.suggestion)}</p>
-        </div>`).join('')}
+    <h2 class="sec-t">目标平台契约与预检（${reports.length} 个平台）</h2>
+    <div class="plat-grid">
+      ${reports.map((pf) => {
+        const gs = gateStyle(pf.gate);
+        return `
+        <div class="plat-box">
+          <div class="plat-hd">
+            <strong>${htmlEsc(pf.targetPlatformName)}</strong>
+            <span class="badge" style="background:${gs.bg};color:${gs.c}">${gs.txt} · ${pf.metrics.requiredFillRate}%/${pf.metrics.verifiedFactRate}%</span>
+          </div>
+          <div class="plat-leaf">目标类目：<b>${htmlEsc((pf.targetLeaf && pf.targetLeaf.path) || '未确认')}</b></div>
+          <table>
+            <thead><tr><th>字段</th><th>填值</th><th>状态</th></tr></thead>
+            <tbody>
+              ${(pf.mappedFields || []).map((f) => `
+                <tr>
+                  <td>${htmlEsc(f.label)}${f.required ? ' *' : ''}</td>
+                  <td>${htmlEsc(f.value || '—')}</td>
+                  <td><span class="st-tag st-${htmlEsc(f.status)}">${htmlEsc(STATUS_LABEL[f.status] || f.status)}</span></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+          ${pf.blockers.length ? `
+            <div class="blk">
+              ${pf.blockers.map((b) => `<div class="blk-item ${htmlEsc(b.severity)}"><b>${htmlEsc(b.field)}</b>：${htmlEsc(b.message)}</div>`).join('')}
+            </div>` : ''}
+        </div>`;
+      }).join('')}
     </div>
-  </div>` : ''}
+  </div>
 
   ${mainFiles.length ? `
   <div class="card">
@@ -949,7 +1091,7 @@ export function buildPreviewHtml(draft, preflight, fileList = [], dedupInfo = {}
 
   ${draft.attributes.length ? `
   <div class="card">
-    <h2 class="sec-t">商品属性参数（${draft.attributes.length}）</h2>
+    <h2 class="sec-t">来源商品属性（${draft.attributes.length}）</h2>
     <table>
       <thead><tr><th>属性名</th><th>属性值</th><th>来源</th></tr></thead>
       <tbody>
@@ -1048,11 +1190,13 @@ export function buildBundleAssetQueue(draft, options = {}) {
 }
 
 /**
- * 执行完整「发品素材包」打包下载
+ * 执行完整「发品素材包」打包下载（支持单平台或多目标平台一次出包）
  * @param {{ draft:object, preflight:object, options:object, onFile?:Function, onStage?:Function }} cfg
  */
 export async function exportProductBundle({ draft, preflight, options = {}, onFile = () => {}, onStage = () => {} }) {
-  const spec = getTargetSpec(preflight.targetPlatform);
+  const reports = normalizeTargetReports(preflight);
+  const firstReport = reports[0] || preflight;
+  const spec = getTargetSpec(firstReport && firstReport.targetPlatform);
   const mainMode = options.mainImageMode || 'original'; // 'original' | '800' | '1000'
   const doDedup = options.deduplicate !== false;
   const doStitch = Boolean(options.includeStitch);
@@ -1182,8 +1326,11 @@ export async function exportProductBundle({ draft, preflight, options = {}, onFi
   });
 
   onStage('save', { done: 0, total: 1 });
-  const titleStem = safeName(draft.title || draft.sourceItemId || '商品素材', 46);
-  const zipFileName = `${titleStem}_${spec.shortName}_发品素材包.zip`;
+  const titleStem = safeName(draft.title || draft.sourceItemId || '商品素材', 44);
+  const platTag = reports.length > 1
+    ? `多平台(${reports.map((r) => getTargetSpec(r.targetPlatform).shortName).join('+')})`
+    : spec.shortName;
+  const zipFileName = `${titleStem}_${platTag}_发品素材包.zip`;
   const base64 = await blobToBase64(zipBlob);
   const saveRes = await callBackground('DownloadFile', {
     base64,
