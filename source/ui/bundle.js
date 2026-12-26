@@ -1,11 +1,10 @@
 /**
- * ui/bundle.js —— 多目标「发品素材包」弹窗（Modern Light Airy · 极简文案）
+ * ui/bundle.js —— 多目标「发品素材包」工作台弹窗（Modern Light Airy Studio）
  *
- * 架构（源商品是事实，目标平台各自定契约）：
- *   1. 支持一次勾选 1 个或多个目标平台（淘宝/天猫、拼多多、抖店、1688、通用/跨境）；
- *   2. 每个目标平台独立召回 Top-3 候选叶子类目并独立加载类目级 FieldSpec；
- *   3. 来源属性逐格映射，缺失/待确认项支持点击枚举胶囊一键确认；
- *   4. 一次下载共享媒体，按目标平台各自投影独立工作表导出 ZIP 素材包。
+ * 视觉与布局：
+ *   - 顶栏 Hero：商品缩略图 + 来源信息胶囊 + 平台多选条（带品牌色标）
+ *   - 双栏主体：左栏「目标平台类目召回 + 标题与 FieldSpec 字段」/ 右栏「素材缩略图与开关 + 打包规范 + 预检状态」
+ *   - 底部交付栏：实时出包清单标签 + 主操作 CTA 按钮
  */
 import {
   TARGET_PLATFORMS,
@@ -22,15 +21,29 @@ import { resolveCategoryName } from '../core/categories.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const STYLE_ID = 'dts_bundle_modal_style';
+/* 各目标平台品牌视觉色标 */
+const PLAT_BRAND = {
+  taobao: { mark: '淘', color: '#ff5000', bg: '#fff3ed' },
+  pdd: { mark: '拼', color: '#e02e24', bg: '#fff1f0' },
+  douyin: { mark: '抖', color: '#0f172a', bg: '#f1f5f9' },
+  ali1688: { mark: '16', color: '#ea580c', bg: '#fff7ed' },
+  crossborder: { mark: '跨', color: '#2563eb', bg: '#eff6ff' }
+};
+
+const ICON_CHECK = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 6.2 4.9 8.8 9.8 3.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_DL = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.6m0 0L5.2 7.3M8 10.1l2.8-2.8M3 12.6h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_CLOSE = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 4.4l7.2 7.2M11.6 4.4l-7.2 7.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const ICON_SPARK = `<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.4l1.2 3.8L12 6.4 8.2 7.6 7 11.4 5.8 7.6 2 6.4l3.8-1.2L7 1.4Z" fill="currentColor"/></svg>`;
+
+const STYLE_ID = 'dts_bundle_modal_style_v2';
 const CSS = `
 #dts_bundle_mask, #dts_bundle_mask * { box-sizing: border-box !important; }
 #dts_bundle_mask {
   position: fixed !important;
   inset: 0 !important;
   z-index: 2147483645 !important;
-  background: rgba(15, 23, 42, 0.42) !important;
-  backdrop-filter: blur(4px) !important;
+  background: rgba(15, 23, 42, 0.46) !important;
+  backdrop-filter: blur(6px) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -38,51 +51,104 @@ const CSS = `
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif !important;
 }
 #dts_bundle_mask .sp-bdl-dialog {
-  width: min(780px, 95vw) !important;
-  max-height: min(90vh, 840px) !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.08) !important;
-  border-radius: 16px !important;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+  width: min(880px, 95vw) !important;
+  max-height: min(90vh, 800px) !important;
+  background: #f8fafc !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 28px 72px rgba(15, 23, 42, 0.24), 0 4px 16px rgba(15, 23, 42, 0.06) !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
   color: #0f172a !important;
 }
+
+/* 顶部 Hero */
 #dts_bundle_mask .sp-bdl-hd {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 12px !important;
+  gap: 14px !important;
   padding: 14px 20px !important;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
   background: #ffffff !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07) !important;
   flex-shrink: 0 !important;
 }
-#dts_bundle_mask .sp-bdl-title {
+#dts_bundle_mask .sp-bdl-hero {
   display: flex !important;
-  align-items: baseline !important;
-  gap: 10px !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+#dts_bundle_mask .sp-bdl-cover {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 10px !important;
+  object-fit: cover !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  background: #f1f5f9 !important;
+  flex-shrink: 0 !important;
+}
+#dts_bundle_mask .sp-bdl-cover-ph {
+  width: 42px !important;
+  height: 42px !important;
+  border-radius: 10px !important;
+  background: linear-gradient(135deg, #eff6ff, #e2e8f0) !important;
+  color: #2563eb !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+#dts_bundle_mask .sp-bdl-hero-meta {
+  min-width: 0 !important;
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+}
+#dts_bundle_mask .sp-bdl-hero-top {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
   min-width: 0 !important;
 }
-#dts_bundle_mask .sp-bdl-title h3 {
+#dts_bundle_mask .sp-bdl-hero-top h3 {
   margin: 0 !important;
   font-size: 15px !important;
   font-weight: 700 !important;
   color: #0f172a !important;
+  letter-spacing: -0.01em !important;
   white-space: nowrap !important;
 }
-#dts_bundle_mask .sp-bdl-title span {
-  font-size: 12px !important;
+#dts_bundle_mask .sp-bdl-src-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  max-width: 340px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#dts_bundle_mask .sp-bdl-hero-sub {
+  font-size: 11.5px !important;
   color: #64748b !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
 }
 #dts_bundle_mask .sp-bdl-close {
-  width: 28px !important;
-  height: 28px !important;
-  border-radius: 8px !important;
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 9px !important;
   border: 0 !important;
   background: transparent !important;
   color: #64748b !important;
@@ -91,280 +157,342 @@ const CSS = `
   align-items: center !important;
   justify-content: center !important;
   flex-shrink: 0 !important;
+  transition: background 140ms ease, color 140ms ease !important;
 }
 #dts_bundle_mask .sp-bdl-close:hover { background: #f1f5f9 !important; color: #0f172a !important; }
 #dts_bundle_mask .sp-bdl-close svg { width: 15px !important; height: 15px !important; display: block !important; }
 
-#dts_bundle_mask .sp-bdl-body {
-  flex: 1 !important;
-  min-height: 0 !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  padding: 14px 20px 18px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 12px !important;
-}
-
-/* 多目标平台勾选栏 */
-#dts_bundle_mask .sp-bdl-plat-bar {
+/* 平台选择条 */
+#dts_bundle_mask .sp-bdl-plat-strip {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 8px !important;
+  gap: 10px !important;
+  padding: 10px 20px !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07) !important;
+  flex-shrink: 0 !important;
   flex-wrap: wrap !important;
 }
 #dts_bundle_mask .sp-bdl-plat-pills {
   display: flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 7px !important;
   flex-wrap: wrap !important;
 }
 #dts_bundle_mask .sp-bdl-plat-pill {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
-  padding: 5px 10px !important;
-  border-radius: 9px !important;
+  gap: 7px !important;
+  height: 32px !important;
+  padding: 0 11px 0 7px !important;
+  border-radius: 10px !important;
   border: 1px solid rgba(15, 23, 42, 0.10) !important;
-  background: #f8fafc !important;
+  background: #ffffff !important;
   color: #475569 !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
   user-select: none !important;
-  transition: all 140ms ease !important;
+  transition: all 150ms ease !important;
+}
+#dts_bundle_mask .sp-bdl-plat-pill:hover {
+  border-color: rgba(15, 23, 42, 0.22) !important;
+  color: #0f172a !important;
 }
 #dts_bundle_mask .sp-bdl-plat-pill.is-selected {
-  background: #eff6ff !important;
-  border-color: rgba(37, 99, 235, 0.35) !important;
-  color: #1d4ed8 !important;
+  background: #f8fafc !important;
+  border-color: rgba(37, 99, 235, 0.38) !important;
+  color: #0f172a !important;
   font-weight: 600 !important;
 }
 #dts_bundle_mask .sp-bdl-plat-pill.is-focus {
+  background: #eff6ff !important;
   border-color: #2563eb !important;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14) !important;
+  color: #1d4ed8 !important;
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.14) !important;
 }
-#dts_bundle_mask .sp-bdl-plat-note {
+#dts_bundle_mask .sp-bdl-pmark {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 6px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+#dts_bundle_mask .sp-bdl-pchk {
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 140ms ease !important;
+}
+#dts_bundle_mask .sp-bdl-plat-pill.is-selected .sp-bdl-pchk {
+  background: #2563eb !important;
+  border-color: #2563eb !important;
+}
+#dts_bundle_mask .sp-bdl-pchk svg { width: 8.5px !important; height: 8.5px !important; display: none !important; }
+#dts_bundle_mask .sp-bdl-plat-pill.is-selected .sp-bdl-pchk svg { display: block !important; }
+#dts_bundle_mask .sp-bdl-strip-tip {
   font-size: 11.5px !important;
-  color: #64748b !important;
+  color: #94a3b8 !important;
 }
 
-/* 目标平台独立叶子类目召回行 */
-#dts_bundle_mask .sp-bdl-targets {
+/* 双栏主工作区 */
+#dts_bundle_mask .sp-bdl-body {
+  flex: 1 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 16px 20px !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.88fr) !important;
+  gap: 14px !important;
+  align-items: start !important;
+}
+@media (max-width: 740px) {
+  #dts_bundle_mask .sp-bdl-body {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+#dts_bundle_mask .sp-bdl-col {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
+  gap: 12px !important;
+  min-width: 0 !important;
 }
-#dts_bundle_mask .sp-bdl-target-row {
-  padding: 10px 12px !important;
-  border-radius: 11px !important;
-  background: #f8fafc !important;
-  border: 1px solid rgba(15, 23, 42, 0.08) !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 8px !important;
-  cursor: pointer !important;
-  transition: border-color 140ms ease, background 140ms ease !important;
-}
-#dts_bundle_mask .sp-bdl-target-row.is-focus {
+
+/* 白底悬浮卡片 */
+#dts_bundle_mask .sp-bdl-card {
   background: #ffffff !important;
-  border-color: #2563eb !important;
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.08) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 13px !important;
+  padding: 14px 15px !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03) !important;
 }
-#dts_bundle_mask .sp-bdl-target-top {
+#dts_bundle_mask .sp-bdl-card-hd {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  flex-wrap: wrap !important;
+  margin-bottom: 11px !important;
 }
-#dts_bundle_mask .sp-bdl-target-left {
+#dts_bundle_mask .sp-bdl-card-hd b {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+}
+#dts_bundle_mask .sp-bdl-card-hd .sub {
+  font-size: 11.5px !important;
+  color: #64748b !important;
+}
+
+/* 多目标平台聚焦切换 + 候选叶子类目 */
+#dts_bundle_mask .sp-bdl-tlist {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+#dts_bundle_mask .sp-bdl-titem {
+  padding: 10px 11px !important;
+  border-radius: 10px !important;
+  background: #f8fafc !important;
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  cursor: pointer !important;
+  transition: all 140ms ease !important;
+}
+#dts_bundle_mask .sp-bdl-titem:hover { border-color: rgba(37, 99, 235, 0.28) !important; }
+#dts_bundle_mask .sp-bdl-titem.is-focus {
+  background: #f8fbff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08) !important;
+}
+#dts_bundle_mask .sp-bdl-titem-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+}
+#dts_bundle_mask .sp-bdl-titem-l {
   display: flex !important;
   align-items: center !important;
   gap: 7px !important;
 }
-#dts_bundle_mask .sp-bdl-target-name {
+#dts_bundle_mask .sp-bdl-titem-name {
   font-size: 12.5px !important;
   font-weight: 700 !important;
   color: #0f172a !important;
 }
-#dts_bundle_mask .sp-bdl-gate-pill {
+#dts_bundle_mask .sp-bdl-gate {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 5px !important;
+  gap: 4px !important;
   padding: 2px 8px !important;
   border-radius: 999px !important;
-  font-size: 11px !important;
+  font-size: 10.5px !important;
   font-weight: 700 !important;
 }
-#dts_bundle_mask .sp-bdl-gate-pill .dot {
-  width: 6px !important;
-  height: 6px !important;
+#dts_bundle_mask .sp-bdl-gate .dot {
+  width: 5px !important;
+  height: 5px !important;
   border-radius: 50% !important;
   background: currentColor !important;
 }
-#dts_bundle_mask .sp-bdl-gate-pill.is-READY { background: #ecfdf5 !important; color: #059669 !important; }
-#dts_bundle_mask .sp-bdl-gate-pill.is-NEEDS_CONFIRMATION { background: #fffbeb !important; color: #b45309 !important; }
-#dts_bundle_mask .sp-bdl-gate-pill.is-BLOCKED { background: #fef2f2 !important; color: #dc2626 !important; }
-#dts_bundle_mask .sp-bdl-target-metrics {
+#dts_bundle_mask .sp-bdl-gate.is-READY { background: #ecfdf5 !important; color: #059669 !important; }
+#dts_bundle_mask .sp-bdl-gate.is-NEEDS_CONFIRMATION { background: #fffbeb !important; color: #b45309 !important; }
+#dts_bundle_mask .sp-bdl-gate.is-BLOCKED { background: #fef2f2 !important; color: #dc2626 !important; }
+#dts_bundle_mask .sp-bdl-kpis {
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
-  font-size: 11.5px !important;
+  gap: 8px !important;
+  font-size: 11px !important;
   color: #64748b !important;
   font-variant-numeric: tabular-nums !important;
 }
-#dts_bundle_mask .sp-bdl-target-metrics b { color: #0f172a !important; }
-#dts_bundle_mask .sp-bdl-leaf-list {
+#dts_bundle_mask .sp-bdl-kpis b { color: #0f172a !important; font-weight: 700 !important; }
+#dts_bundle_mask .sp-bdl-leaves {
   display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
   flex-wrap: wrap !important;
+  gap: 5px !important;
 }
-#dts_bundle_mask .sp-bdl-leaf-chip {
-  border: 1px solid rgba(15, 23, 42, 0.11) !important;
+#dts_bundle_mask .sp-bdl-leaf {
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
   background: #ffffff !important;
   color: #475569 !important;
   font-size: 11.5px !important;
-  padding: 3px 9px !important;
-  border-radius: 7px !important;
+  padding: 4px 9px !important;
+  border-radius: 8px !important;
   cursor: pointer !important;
+  line-height: 1.25 !important;
   transition: all 130ms ease !important;
 }
-#dts_bundle_mask .sp-bdl-leaf-chip:hover { border-color: #2563eb !important; color: #1d4ed8 !important; }
-#dts_bundle_mask .sp-bdl-leaf-chip.is-on {
+#dts_bundle_mask .sp-bdl-leaf:hover { border-color: #2563eb !important; color: #1d4ed8 !important; }
+#dts_bundle_mask .sp-bdl-leaf.is-on {
   background: #2563eb !important;
   border-color: #2563eb !important;
   color: #ffffff !important;
   font-weight: 600 !important;
 }
 
-/* 卡片分组 */
-#dts_bundle_mask .sp-bdl-sec {
-  background: #f8fafc !important;
-  border: 1px solid rgba(15, 23, 42, 0.06) !important;
-  border-radius: 12px !important;
-  padding: 12px 14px !important;
-}
-#dts_bundle_mask .sp-bdl-sec-hd {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 8px !important;
-  margin-bottom: 9px !important;
-}
-#dts_bundle_mask .sp-bdl-sec-hd b {
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
-  color: #0f172a !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-}
-#dts_bundle_mask .sp-bdl-sec-hd b::before {
-  content: "" !important;
-  width: 3px !important;
-  height: 11px !important;
-  border-radius: 2px !important;
-  background: #2563eb !important;
-  display: inline-block !important;
-}
-#dts_bundle_mask .sp-bdl-sec-hd .sub { font-size: 11.5px !important; color: #64748b !important; }
-
 /* 表单 */
 #dts_bundle_mask .sp-bdl-field {
   display: flex !important;
   flex-direction: column !important;
-  gap: 4px !important;
+  gap: 5px !important;
 }
-#dts_bundle_mask .sp-bdl-field-row {
+#dts_bundle_mask .sp-bdl-frow {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
   gap: 6px !important;
 }
-#dts_bundle_mask .sp-bdl-label {
+#dts_bundle_mask .sp-bdl-lbl {
   font-size: 11.5px !important;
   font-weight: 600 !important;
   color: #475569 !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 4px !important;
+  gap: 5px !important;
 }
 #dts_bundle_mask .sp-bdl-req { color: #ef4444 !important; font-weight: 700 !important; }
-#dts_bundle_mask .sp-bdl-dot {
+#dts_bundle_mask .sp-bdl-sdot {
   width: 6px !important;
   height: 6px !important;
   border-radius: 50% !important;
-  display: inline-block !important;
+  flex-shrink: 0 !important;
 }
-#dts_bundle_mask .sp-bdl-dot.is-verified { background: #10b981 !important; }
-#dts_bundle_mask .sp-bdl-dot.is-inferred { background: #3b82f6 !important; }
-#dts_bundle_mask .sp-bdl-dot.is-missing { background: #f59e0b !important; }
-#dts_bundle_mask .sp-bdl-counter {
-  font-size: 11.5px !important;
+#dts_bundle_mask .sp-bdl-sdot.is-verified { background: #10b981 !important; }
+#dts_bundle_mask .sp-bdl-sdot.is-inferred { background: #3b82f6 !important; }
+#dts_bundle_mask .sp-bdl-sdot.is-missing { background: #f59e0b !important; }
+#dts_bundle_mask .sp-bdl-cnt {
+  font-size: 11px !important;
   font-variant-numeric: tabular-nums !important;
-  color: #64748b !important;
+  color: #94a3b8 !important;
 }
-#dts_bundle_mask .sp-bdl-counter.is-over { color: #dc2626 !important; font-weight: 600 !important; }
-#dts_bundle_mask .sp-bdl-input,
-#dts_bundle_mask .sp-bdl-textarea {
+#dts_bundle_mask .sp-bdl-cnt.is-over { color: #dc2626 !important; font-weight: 700 !important; }
+#dts_bundle_mask .sp-bdl-inp,
+#dts_bundle_mask .sp-bdl-ta {
   width: 100% !important;
   border: 1px solid rgba(15, 23, 42, 0.12) !important;
-  border-radius: 8px !important;
+  border-radius: 9px !important;
   background: #ffffff !important;
   color: #0f172a !important;
-  font-size: 12px !important;
-  line-height: 1.4 !important;
-  padding: 6px 9px !important;
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+  padding: 7px 10px !important;
   outline: none !important;
   font-family: inherit !important;
+  transition: border-color 140ms ease, box-shadow 140ms ease !important;
 }
-#dts_bundle_mask .sp-bdl-input:focus,
-#dts_bundle_mask .sp-bdl-textarea:focus {
+#dts_bundle_mask .sp-bdl-inp:focus,
+#dts_bundle_mask .sp-bdl-ta:focus {
   border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.11) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
 }
-#dts_bundle_mask .sp-bdl-grid {
+#dts_bundle_mask .sp-bdl-grid3 {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 9px !important;
-  margin-top: 9px !important;
+  margin-top: 10px !important;
 }
-#dts_bundle_mask .sp-bdl-fs-grid {
+#dts_bundle_mask .sp-bdl-fsgrid {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 9px !important;
+  gap: 10px !important;
+}
+#dts_bundle_mask .sp-bdl-fscell {
+  padding: 9px 10px !important;
+  border-radius: 10px !important;
+  background: #f8fafc !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+#dts_bundle_mask .sp-bdl-fscell.is-missing {
+  background: #fffdf5 !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
 }
 #dts_bundle_mask .sp-bdl-enums {
   display: flex !important;
   flex-wrap: wrap !important;
   gap: 4px !important;
-  margin-top: 3px !important;
+  margin-top: 2px !important;
 }
-#dts_bundle_mask .sp-bdl-enum-btn {
+#dts_bundle_mask .sp-bdl-enum {
   border: 1px solid rgba(15, 23, 42, 0.10) !important;
   background: #ffffff !important;
   color: #475569 !important;
   font-size: 11px !important;
   padding: 2px 7px !important;
-  border-radius: 5px !important;
+  border-radius: 6px !important;
   cursor: pointer !important;
+  transition: all 120ms ease !important;
 }
-#dts_bundle_mask .sp-bdl-enum-btn.is-on {
-  background: #eff6ff !important;
+#dts_bundle_mask .sp-bdl-enum:hover { border-color: #2563eb !important; color: #1d4ed8 !important; }
+#dts_bundle_mask .sp-bdl-enum.is-on {
+  background: #2563eb !important;
   border-color: #2563eb !important;
-  color: #1d4ed8 !important;
+  color: #ffffff !important;
   font-weight: 600 !important;
 }
-#dts_bundle_mask .sp-bdl-fixes {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  gap: 6px !important;
-}
 #dts_bundle_mask .sp-bdl-chip-btn {
-  border: 1px solid rgba(37, 99, 235, 0.24) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  border: 1px solid rgba(37, 99, 235, 0.22) !important;
   background: #eff6ff !important;
   color: #1d4ed8 !important;
   font-size: 11px !important;
@@ -372,10 +500,12 @@ const CSS = `
   padding: 3px 9px !important;
   border-radius: 999px !important;
   cursor: pointer !important;
+  transition: background 130ms ease !important;
 }
 #dts_bundle_mask .sp-bdl-chip-btn:hover { background: #dbeafe !important; }
-#dts_bundle_mask .sp-bdl-more-toggle {
-  margin-top: 8px !important;
+#dts_bundle_mask .sp-bdl-chip-btn svg { width: 11px !important; height: 11px !important; }
+#dts_bundle_mask .sp-bdl-more {
+  margin-top: 9px !important;
   border: 0 !important;
   background: transparent !important;
   color: #2563eb !important;
@@ -385,8 +515,164 @@ const CSS = `
   cursor: pointer !important;
 }
 
-/* 待处理 */
-#dts_bundle_mask .sp-bdl-blockers {
+/* 右栏：缩略图条 + 2×2 素材勾选 */
+#dts_bundle_mask .sp-bdl-thumbs {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  margin-bottom: 10px !important;
+}
+#dts_bundle_mask .sp-bdl-thumb {
+  position: relative !important;
+  aspect-ratio: 1 / 1 !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  background: #f1f5f9 !important;
+}
+#dts_bundle_mask .sp-bdl-thumb img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+}
+#dts_bundle_mask .sp-bdl-thumb-more {
+  position: absolute !important;
+  inset: 0 !important;
+  background: rgba(15, 23, 42, 0.56) !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#dts_bundle_mask .sp-bdl-assets {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+}
+#dts_bundle_mask .sp-bdl-acard {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 8px 10px !important;
+  border-radius: 9px !important;
+  background: #f8fafc !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: all 130ms ease !important;
+}
+#dts_bundle_mask .sp-bdl-acard.is-on {
+  background: #eff6ff !important;
+  border-color: rgba(37, 99, 235, 0.42) !important;
+}
+#dts_bundle_mask .sp-bdl-acard.is-empty { opacity: 0.52 !important; }
+#dts_bundle_mask .sp-bdl-acard-l {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+}
+#dts_bundle_mask .sp-bdl-acard-l b { font-size: 12px !important; color: #0f172a !important; font-weight: 600 !important; }
+#dts_bundle_mask .sp-bdl-acard-n {
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #475569 !important;
+}
+#dts_bundle_mask .sp-bdl-acard.is-on .sp-bdl-acard-n { color: #2563eb !important; }
+#dts_bundle_mask .sp-bdl-cb {
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 4px !important;
+  border: 1.5px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+#dts_bundle_mask .sp-bdl-acard.is-on .sp-bdl-cb { background: #2563eb !important; border-color: #2563eb !important; }
+#dts_bundle_mask .sp-bdl-cb svg { width: 9px !important; height: 9px !important; display: none !important; }
+#dts_bundle_mask .sp-bdl-acard.is-on .sp-bdl-cb svg { display: block !important; }
+
+/* 出包选项：分段器 + 现代滑块开关 */
+#dts_bundle_mask .sp-bdl-opt-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 8px 0 !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+}
+#dts_bundle_mask .sp-bdl-opt-row:last-child { border-bottom: 0 !important; padding-bottom: 0 !important; }
+#dts_bundle_mask .sp-bdl-opt-row:first-child { padding-top: 0 !important; }
+#dts_bundle_mask .sp-bdl-opt-name { font-size: 12px !important; font-weight: 500 !important; color: #334155 !important; }
+#dts_bundle_mask .sp-bdl-seg {
+  display: inline-flex !important;
+  padding: 2px !important;
+  border-radius: 8px !important;
+  background: #f1f5f9 !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+}
+#dts_bundle_mask .sp-bdl-seg button {
+  border: 0 !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 4px 8px !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  transition: all 130ms ease !important;
+}
+#dts_bundle_mask .sp-bdl-seg button.is-on {
+  background: #ffffff !important;
+  color: #2563eb !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10) !important;
+}
+#dts_bundle_mask .sp-bdl-switch {
+  width: 34px !important;
+  height: 20px !important;
+  border-radius: 999px !important;
+  background: #cbd5e1 !important;
+  position: relative !important;
+  cursor: pointer !important;
+  transition: background 160ms ease !important;
+  flex-shrink: 0 !important;
+}
+#dts_bundle_mask .sp-bdl-switch::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22) !important;
+  transition: transform 160ms ease !important;
+}
+#dts_bundle_mask .sp-bdl-switch.is-on { background: #2563eb !important; }
+#dts_bundle_mask .sp-bdl-switch.is-on::after { transform: translateX(14px) !important; }
+
+/* 右栏预检状态列表 */
+#dts_bundle_mask .sp-bdl-okbox {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+  background: #ecfdf5 !important;
+  border: 1px solid rgba(16, 185, 129, 0.22) !important;
+  color: #047857 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+#dts_bundle_mask .sp-bdl-issues {
   display: flex !important;
   flex-direction: column !important;
   gap: 6px !important;
@@ -396,125 +682,35 @@ const CSS = `
   align-items: center !important;
   justify-content: space-between !important;
   gap: 8px !important;
-  padding: 7px 10px !important;
+  padding: 7px 9px !important;
   border-radius: 8px !important;
-  background: #ffffff !important;
+  background: #f8fafc !important;
   border: 1px solid rgba(15, 23, 42, 0.06) !important;
-  border-left-width: 3px !important;
-}
-#dts_bundle_mask .sp-bdl-issue.is-blocking { border-left-color: #ef4444 !important; }
-#dts_bundle_mask .sp-bdl-issue.is-warning { border-left-color: #f59e0b !important; }
-#dts_bundle_mask .sp-bdl-issue.is-info { border-left-color: #3b82f6 !important; }
-#dts_bundle_mask .sp-bdl-issue-hd {
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  font-size: 12px !important;
-  font-weight: 500 !important;
-  color: #0f172a !important;
-  min-width: 0 !important;
-}
-#dts_bundle_mask .sp-bdl-tag {
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  padding: 1px 6px !important;
-  border-radius: 4px !important;
-  flex-shrink: 0 !important;
-}
-#dts_bundle_mask .sp-bdl-tag.is-blocking { background: #fef2f2 !important; color: #dc2626 !important; }
-#dts_bundle_mask .sp-bdl-tag.is-warning { background: #fffbeb !important; color: #b45309 !important; }
-#dts_bundle_mask .sp-bdl-tag.is-info { background: #eff6ff !important; color: #1d4ed8 !important; }
-
-/* 素材与打包 */
-#dts_bundle_mask .sp-bdl-assets {
-  display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  gap: 8px !important;
-}
-#dts_bundle_mask .sp-bdl-check-card {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  padding: 8px 10px !important;
-  border-radius: 9px !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.08) !important;
-  cursor: pointer !important;
-  user-select: none !important;
-}
-#dts_bundle_mask .sp-bdl-check-card.is-on { border-color: #2563eb !important; background: #eff6ff !important; }
-#dts_bundle_mask .sp-bdl-check-card.is-empty { opacity: 0.54 !important; }
-#dts_bundle_mask .sp-bdl-cb {
-  width: 14px !important;
-  height: 14px !important;
-  border-radius: 4px !important;
-  border: 1.5px solid #cbd5e1 !important;
-  background: #ffffff !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  flex-shrink: 0 !important;
-}
-#dts_bundle_mask .sp-bdl-check-card.is-on .sp-bdl-cb,
-#dts_bundle_mask .sp-bdl-toggle-row.is-on .sp-bdl-cb,
-#dts_bundle_mask .sp-bdl-plat-pill.is-selected .sp-bdl-cb {
-  background: #2563eb !important;
-  border-color: #2563eb !important;
-}
-#dts_bundle_mask .sp-bdl-cb svg { width: 9px !important; height: 9px !important; display: none !important; }
-#dts_bundle_mask .sp-bdl-check-card.is-on .sp-bdl-cb svg,
-#dts_bundle_mask .sp-bdl-toggle-row.is-on .sp-bdl-cb svg,
-#dts_bundle_mask .sp-bdl-plat-pill.is-selected .sp-bdl-cb svg { display: block !important; }
-#dts_bundle_mask .sp-bdl-check-meta { display: flex !important; flex-direction: column !important; }
-#dts_bundle_mask .sp-bdl-check-meta b { font-size: 12px !important; color: #0f172a !important; line-height: 1.2 !important; }
-#dts_bundle_mask .sp-bdl-check-meta span { font-size: 11px !important; color: #64748b !important; margin-top: 2px !important; }
-#dts_bundle_mask .sp-bdl-opts-row {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 10px !important;
-  flex-wrap: wrap !important;
-  margin-top: 10px !important;
-  padding-top: 10px !important;
-  border-top: 1px dashed rgba(15, 23, 42, 0.08) !important;
-}
-#dts_bundle_mask .sp-bdl-seg {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 3px !important;
-  padding: 2px !important;
-  border-radius: 8px !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.09) !important;
-}
-#dts_bundle_mask .sp-bdl-seg button {
-  border: 0 !important;
-  background: transparent !important;
-  color: #475569 !important;
   font-size: 11.5px !important;
-  padding: 4px 9px !important;
-  border-radius: 6px !important;
-  cursor: pointer !important;
 }
-#dts_bundle_mask .sp-bdl-seg button.is-on { background: #2563eb !important; color: #ffffff !important; font-weight: 600 !important; }
-#dts_bundle_mask .sp-bdl-toggles {
+#dts_bundle_mask .sp-bdl-issue-l {
   display: flex !important;
   align-items: center !important;
-  gap: 14px !important;
-  flex-wrap: wrap !important;
-  margin-top: 8px !important;
-}
-#dts_bundle_mask .sp-bdl-toggle-row {
-  display: inline-flex !important;
-  align-items: center !important;
   gap: 6px !important;
-  font-size: 12px !important;
+  min-width: 0 !important;
   color: #334155 !important;
-  cursor: pointer !important;
-  user-select: none !important;
 }
+#dts_bundle_mask .sp-bdl-issue-l span {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+#dts_bundle_mask .sp-bdl-idot {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  flex-shrink: 0 !important;
+}
+#dts_bundle_mask .sp-bdl-idot.is-blocking { background: #ef4444 !important; }
+#dts_bundle_mask .sp-bdl-idot.is-warning { background: #f59e0b !important; }
+#dts_bundle_mask .sp-bdl-idot.is-info { background: #3b82f6 !important; }
 
-/* 底部 */
+/* 底部交付栏 */
 #dts_bundle_mask .sp-bdl-ft {
   display: flex !important;
   align-items: center !important;
@@ -522,31 +718,63 @@ const CSS = `
   gap: 12px !important;
   padding: 12px 20px !important;
   border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
-  background: #f8fafc !important;
+  background: #ffffff !important;
   flex-shrink: 0 !important;
 }
-#dts_bundle_mask .sp-bdl-ft-note { font-size: 11px !important; color: #64748b !important; flex: 1 !important; min-width: 0 !important; }
-#dts_bundle_mask .sp-bdl-ft-acts { display: flex !important; align-items: center !important; gap: 8px !important; flex-shrink: 0 !important; }
+#dts_bundle_mask .sp-bdl-manifest {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+  min-width: 0 !important;
+}
+#dts_bundle_mask .sp-bdl-mtag {
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  color: #64748b !important;
+  background: #f1f5f9 !important;
+  padding: 3px 8px !important;
+  border-radius: 6px !important;
+}
+#dts_bundle_mask .sp-bdl-ft-acts {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
 #dts_bundle_mask .sp-bdl-btn {
-  height: 34px !important;
-  padding: 0 14px !important;
-  border-radius: 9px !important;
+  height: 36px !important;
+  padding: 0 15px !important;
+  border-radius: 10px !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
   border: 1px solid rgba(15, 23, 42, 0.12) !important;
   background: #ffffff !important;
   color: #334155 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  transition: all 140ms ease !important;
 }
-#dts_bundle_mask .sp-bdl-btn:hover { background: #f1f5f9 !important; }
-#dts_bundle_mask .sp-bdl-btn.primary { background: #0f172a !important; border-color: #0f172a !important; color: #ffffff !important; }
-#dts_bundle_mask .sp-bdl-btn.primary:hover { background: #1e293b !important; }
+#dts_bundle_mask .sp-bdl-btn:hover { background: #f8fafc !important; }
+#dts_bundle_mask .sp-bdl-btn.primary {
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+  border-color: #0f172a !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18) !important;
+}
+#dts_bundle_mask .sp-bdl-btn.primary:hover {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28) !important;
+}
+#dts_bundle_mask .sp-bdl-btn svg { width: 14px !important; height: 14px !important; }
 #dts_bundle_mask .sp-bdl-btn:disabled { opacity: 0.55 !important; cursor: not-allowed !important; }
 `;
 
-const CHECK_SVG = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.2 6.2 4.9 8.8 9.8 3.3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
 function ensureStyle() {
+  document.getElementById('dts_bundle_modal_style')?.remove();
   if (document.getElementById(STYLE_ID)) return;
   const st = document.createElement('style');
   st.id = STYLE_ID;
@@ -574,7 +802,6 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
   const state = {
     selectedTargets: [initPlat],
     focusTarget: initPlat,
-    /* 各目标平台独立的叶子类目选择与 FieldSpec 补录（互不串台） */
     targetState: {},
     overrides: {
       title: String(rawData.title || '').trim(),
@@ -651,8 +878,7 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
     const { draft, multi, activeReport, focusSpec } = compute();
     const m = activeReport.metrics;
     const isOver = m.titleLen > m.titleMax;
-    const sevLabel = { blocking: '阻断', warning: '待确认', info: '建议' };
-    const gateShort = { READY: '预检通过', NEEDS_CONFIRMATION: '待确认', BLOCKED: '存在阻断' };
+    const gateShort = { READY: '就绪', NEEDS_CONFIRMATION: '待确认', BLOCKED: '有阻断' };
 
     const prevBody = mask.querySelector('.sp-bdl-body');
     const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
@@ -665,221 +891,258 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
       }
       : null;
 
-    const mainCount = draft.assets.mainImages.length;
+    const mainPics = draft.assets.mainImages || [];
+    const mainCount = mainPics.length;
     const skuPicCount = draft.assets.skuImages.length;
     const detailCount = draft.assets.detailImages.length;
     const videoCount = draft.assets.videos.length;
     const queuePreview = buildBundleAssetQueue(draft, state.options);
     const targetCount = multi.targets.length;
+    const coverUrl = mainPics[0] || (draft.assets.skuImages[0] && draft.assets.skuImages[0].url) || '';
+    const thumbPreview = mainPics.slice(0, 5);
 
     mask.innerHTML = `
       <div class="sp-bdl-dialog" role="dialog" aria-label="发品素材包">
+        <!-- 顶部 Hero -->
         <header class="sp-bdl-hd">
-          <div class="sp-bdl-title">
-            <h3>发品素材包</h3>
-            <span>来源：${esc(draft.sourcePlatform || '商品页')}${draft.category ? ` · ${esc(draft.category)}` : ''} · ${draft.skuAudit.total} SKU</span>
+          <div class="sp-bdl-hero">
+            ${coverUrl
+              ? `<img class="sp-bdl-cover" src="${esc(coverUrl)}" alt="" />`
+              : `<span class="sp-bdl-cover-ph">包</span>`}
+            <div class="sp-bdl-hero-meta">
+              <div class="sp-bdl-hero-top">
+                <h3>发品素材包</h3>
+                <span class="sp-bdl-src-pill">${esc(draft.sourcePlatform || '商品')}${draft.category ? ` · ${esc(draft.category)}` : ''}</span>
+              </div>
+              <div class="sp-bdl-hero-sub">${draft.price ? `¥${esc(draft.price)} · ` : ''}${draft.skuAudit.total} SKU · 主图 ${mainCount} · 详情 ${detailCount}</div>
+            </div>
           </div>
-          <button class="sp-bdl-close" data-act="close" title="关闭">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 4.4l7.2 7.2M11.6 4.4l-7.2 7.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          </button>
+          <button class="sp-bdl-close" data-act="close" title="关闭">${ICON_CLOSE}</button>
         </header>
 
-        <div class="sp-bdl-body">
-          <!-- 1. 目标平台多选 -->
-          <div class="sp-bdl-plat-bar">
-            <div class="sp-bdl-plat-pills">
-              ${Object.values(TARGET_PLATFORMS).map((p) => {
-                const sel = state.selectedTargets.includes(p.key);
-                const foc = state.focusTarget === p.key;
-                return `
-                  <div class="sp-bdl-plat-pill ${sel ? 'is-selected' : ''} ${foc ? 'is-focus' : ''}" data-plat-toggle="${p.key}">
-                    <span class="sp-bdl-cb">${CHECK_SVG}</span>
-                    <span>${esc(p.name)}</span>
-                  </div>`;
-              }).join('')}
-            </div>
-            <span class="sp-bdl-plat-note">可多选 · 分平台生成独立发品表</span>
-          </div>
-
-          <!-- 2. 各目标平台独立类目召回 & 预检概览 -->
-          <div class="sp-bdl-targets">
-            ${multi.targets.map((pf) => {
-              const isFocus = pf.targetPlatform === state.focusTarget;
+        <!-- 目标平台多选条 -->
+        <div class="sp-bdl-plat-strip">
+          <div class="sp-bdl-plat-pills">
+            ${Object.values(TARGET_PLATFORMS).map((p) => {
+              const sel = state.selectedTargets.includes(p.key);
+              const foc = state.focusTarget === p.key;
+              const br = PLAT_BRAND[p.key] || PLAT_BRAND.taobao;
               return `
-                <div class="sp-bdl-target-row ${isFocus ? 'is-focus' : ''}" data-focus-plat="${pf.targetPlatform}">
-                  <div class="sp-bdl-target-top">
-                    <div class="sp-bdl-target-left">
-                      <span class="sp-bdl-target-name">${esc(pf.targetPlatformName)}</span>
-                      <span class="sp-bdl-gate-pill is-${pf.gate}">
-                        <span class="dot"></span>${esc(gateShort[pf.gate] || pf.gate)}
-                      </span>
-                    </div>
-                    <div class="sp-bdl-target-metrics">
-                      <span>必填 <b>${pf.metrics.requiredFillRate}%</b></span>
-                      <span>达标 <b>${pf.metrics.verifiedFactRate}%</b></span>
-                      <span>标题 <b>${pf.metrics.titleLen}/${pf.metrics.titleMax}</b></span>
-                    </div>
-                  </div>
-                  <div class="sp-bdl-leaf-list">
-                    ${(pf.recall.candidates || []).map((c) => {
-                      const on = pf.targetLeaf && pf.targetLeaf.id === c.id;
-                      return `<button type="button" class="sp-bdl-leaf-chip ${on ? 'is-on' : ''}" data-pick-leaf="${pf.targetPlatform}:${esc(c.id)}" title="${esc(c.path)}">${on ? '✓ ' : ''}${esc(c.path)}</button>`;
-                    }).join('')}
-                  </div>
+                <div class="sp-bdl-plat-pill ${sel ? 'is-selected' : ''} ${foc ? 'is-focus' : ''}" data-plat-toggle="${p.key}">
+                  <span class="sp-bdl-pmark" style="color:${br.color};background:${br.bg}">${br.mark}</span>
+                  <span>${esc(p.shortName)}</span>
+                  <span class="sp-bdl-pchk" data-plat-check="${p.key}" title="${sel ? '取消选择' : '加入导出'}">${ICON_CHECK}</span>
                 </div>`;
             }).join('')}
           </div>
+          <span class="sp-bdl-strip-tip">可多选 · 分平台独立分表</span>
+        </div>
 
-          <!-- 3. 来源核心信息 -->
-          <div class="sp-bdl-sec">
-            <div class="sp-bdl-sec-hd">
-              <b>商品信息</b>
-              ${activeReport.safeFixes.length ? `
-                <div class="sp-bdl-fixes">
+        <!-- 双栏主工作区 -->
+        <div class="sp-bdl-body">
+          <!-- 左栏：目标类目召回 + 商品标题 + 当前平台 FieldSpec -->
+          <div class="sp-bdl-col">
+            <div class="sp-bdl-card">
+              <div class="sp-bdl-card-hd">
+                <b>目标类目</b>
+                <span class="sub">按平台独立召回</span>
+              </div>
+              <div class="sp-bdl-tlist">
+                ${multi.targets.map((pf) => {
+                  const isFocus = pf.targetPlatform === state.focusTarget;
+                  const br = PLAT_BRAND[pf.targetPlatform] || PLAT_BRAND.taobao;
+                  return `
+                    <div class="sp-bdl-titem ${isFocus ? 'is-focus' : ''}" data-focus-plat="${pf.targetPlatform}">
+                      <div class="sp-bdl-titem-top">
+                        <div class="sp-bdl-titem-l">
+                          <span class="sp-bdl-pmark" style="color:${br.color};background:${br.bg}">${br.mark}</span>
+                          <span class="sp-bdl-titem-name">${esc(pf.targetShortName)}</span>
+                          <span class="sp-bdl-gate is-${pf.gate}"><span class="dot"></span>${esc(gateShort[pf.gate] || pf.gate)}</span>
+                        </div>
+                        <div class="sp-bdl-kpis">
+                          <span>必填 <b>${pf.metrics.requiredFillRate}%</b></span>
+                          <span>达标 <b>${pf.metrics.verifiedFactRate}%</b></span>
+                        </div>
+                      </div>
+                      <div class="sp-bdl-leaves">
+                        ${(pf.recall.candidates || []).map((c) => {
+                          const on = pf.targetLeaf && pf.targetLeaf.id === c.id;
+                          return `<button type="button" class="sp-bdl-leaf ${on ? 'is-on' : ''}" data-pick-leaf="${pf.targetPlatform}:${esc(c.id)}">${on ? '✓ ' : ''}${esc(c.path)}</button>`;
+                        }).join('')}
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="sp-bdl-card">
+              <div class="sp-bdl-card-hd">
+                <b>基础信息</b>
+                <div style="display:flex;gap:5px;flex-wrap:wrap">
                   ${activeReport.safeFixes.map((f) => `
-                    <button type="button" class="sp-bdl-chip-btn" data-fix="${esc(f.id)}">✦ ${esc(f.label)}</button>
+                    <button type="button" class="sp-bdl-chip-btn" data-fix="${esc(f.id)}">${ICON_SPARK}${esc(f.label)}</button>
                   `).join('')}
+                </div>
+              </div>
+              <div class="sp-bdl-field">
+                <div class="sp-bdl-frow">
+                  <label class="sp-bdl-lbl">标题</label>
+                  <span class="sp-bdl-cnt ${isOver ? 'is-over' : ''}">${m.titleLen}/${m.titleMax} ${esc(m.titleUnitLabel)}</span>
+                </div>
+                <input class="sp-bdl-inp" type="text" data-field="title" value="${esc(state.overrides.title)}" placeholder="输入发品标题">
+              </div>
+              <div class="sp-bdl-grid3">
+                <div class="sp-bdl-field">
+                  <label class="sp-bdl-lbl">售价 (${esc(focusSpec.currency)})</label>
+                  <input class="sp-bdl-inp" type="text" data-field="price" value="${esc(state.overrides.price)}" placeholder="选填">
+                </div>
+                <div class="sp-bdl-field">
+                  <label class="sp-bdl-lbl">货号</label>
+                  <input class="sp-bdl-inp" type="text" data-field="itemNo" value="${esc(state.overrides.itemNo)}" placeholder="选填">
+                </div>
+                <div class="sp-bdl-field">
+                  <label class="sp-bdl-lbl">品牌</label>
+                  <input class="sp-bdl-inp" type="text" data-field="brand" value="${esc(state.overrides.brand)}" placeholder="选填">
+                </div>
+              </div>
+            </div>
+
+            <div class="sp-bdl-card">
+              <div class="sp-bdl-card-hd">
+                <b>${esc(activeReport.targetShortName)}类目字段</b>
+                <span class="sub">${esc((activeReport.targetLeaf && activeReport.targetLeaf.leaf) || '')}</span>
+              </div>
+              <div class="sp-bdl-fsgrid">
+                ${(activeReport.mappedFields || []).map((f) => `
+                  <div class="sp-bdl-fscell ${f.required && f.status === 'missing' ? 'is-missing' : ''}">
+                    <div class="sp-bdl-frow">
+                      <label class="sp-bdl-lbl">
+                        <span class="sp-bdl-sdot is-${esc(f.status)}" title="${esc(f.source)}"></span>
+                        ${esc(f.label)}${f.required ? '<span class="sp-bdl-req">*</span>' : ''}
+                      </label>
+                      <span class="sp-bdl-cnt">${esc(f.source)}</span>
+                    </div>
+                    <input class="sp-bdl-inp" type="text" data-fs-field="${esc(f.key)}" value="${esc(f.value)}" placeholder="${esc(f.hint || '选填')}">
+                    ${Array.isArray(f.options) && f.options.length ? `
+                      <div class="sp-bdl-enums">
+                        ${f.options.slice(0, 6).map((opt) => `
+                          <button type="button" class="sp-bdl-enum ${f.value === opt ? 'is-on' : ''}" data-fs-enum="${esc(f.key)}::${esc(opt)}">${esc(opt)}</button>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+              <button type="button" class="sp-bdl-more" data-act="toggle-attrs">
+                ${state.showMoreAttrs ? '▾ 收起补充属性' : '+ 补充属性'}
+              </button>
+              ${state.showMoreAttrs ? `
+                <div class="sp-bdl-field" style="margin-top:8px;">
+                  <textarea class="sp-bdl-ta" rows="2" data-field="customAttrs" placeholder="属性名:属性值（每行一条）">${esc(state.overrides.customAttrs)}</textarea>
                 </div>
               ` : ''}
             </div>
-            <div class="sp-bdl-field">
-              <div class="sp-bdl-field-row">
-                <label class="sp-bdl-label">标题</label>
-                <span class="sp-bdl-counter ${isOver ? 'is-over' : ''}">${m.titleLen}/${m.titleMax} ${esc(m.titleUnitLabel)}</span>
-              </div>
-              <input class="sp-bdl-input" type="text" data-field="title" value="${esc(state.overrides.title)}" placeholder="输入发品标题">
-            </div>
-            <div class="sp-bdl-grid">
-              <div class="sp-bdl-field">
-                <label class="sp-bdl-label">售价（${esc(focusSpec.currency)}）</label>
-                <input class="sp-bdl-input" type="text" data-field="price" value="${esc(state.overrides.price)}" placeholder="选填">
-              </div>
-              <div class="sp-bdl-field">
-                <label class="sp-bdl-label">货号</label>
-                <input class="sp-bdl-input" type="text" data-field="itemNo" value="${esc(state.overrides.itemNo)}" placeholder="选填">
-              </div>
-              <div class="sp-bdl-field">
-                <label class="sp-bdl-label">品牌</label>
-                <input class="sp-bdl-input" type="text" data-field="brand" value="${esc(state.overrides.brand)}" placeholder="选填">
-              </div>
-            </div>
           </div>
 
-          <!-- 4. 当前平台 FieldSpec 属性映射（按平台 × 叶子类目独立呈现） -->
-          <div class="sp-bdl-sec">
-            <div class="sp-bdl-sec-hd">
-              <b>${esc(activeReport.targetShortName)}类目字段</b>
-              <span class="sub">${esc((activeReport.targetLeaf && activeReport.targetLeaf.leaf) || '')}</span>
-            </div>
-            <div class="sp-bdl-fs-grid">
-              ${(activeReport.mappedFields || []).map((f) => `
-                <div class="sp-bdl-field">
-                  <div class="sp-bdl-field-row">
-                    <label class="sp-bdl-label">
-                      <span class="sp-bdl-dot is-${esc(f.status)}" title="${esc(f.source)}"></span>
-                      ${esc(f.label)}${f.required ? '<span class="sp-bdl-req">*</span>' : ''}
-                    </label>
-                    <span class="sp-bdl-counter">${esc(f.source)}</span>
-                  </div>
-                  <input class="sp-bdl-input" type="text" data-fs-field="${esc(f.key)}" value="${esc(f.value)}" placeholder="${esc(f.hint || '选填')}">
-                  ${Array.isArray(f.options) && f.options.length ? `
-                    <div class="sp-bdl-enums">
-                      ${f.options.slice(0, 6).map((opt) => `
-                        <button type="button" class="sp-bdl-enum-btn ${f.value === opt ? 'is-on' : ''}" data-fs-enum="${esc(f.key)}::${esc(opt)}">${esc(opt)}</button>
-                      `).join('')}
+          <!-- 右栏：素材预览 + 打包规范 + 预检状态 -->
+          <div class="sp-bdl-col">
+            <div class="sp-bdl-card">
+              <div class="sp-bdl-card-hd">
+                <b>素材范围</b>
+                ${(!detailCount && typeof ensureDesc === 'function')
+                  ? `<button type="button" class="sp-bdl-chip-btn" data-act="fetch-desc" ${state.fetchingDesc ? 'disabled' : ''}>${state.fetchingDesc ? '补采中…' : '↻ 补采详情图'}</button>`
+                  : `<span class="sub">共 ${queuePreview.length} 项</span>`}
+              </div>
+              ${thumbPreview.length ? `
+                <div class="sp-bdl-thumbs">
+                  ${thumbPreview.map((u, idx) => `
+                    <div class="sp-bdl-thumb">
+                      <img src="${esc(u)}" loading="lazy" alt="" />
+                      ${idx === 4 && mainCount > 5 ? `<span class="sp-bdl-thumb-more">+${mainCount - 5}</span>` : ''}
                     </div>
-                  ` : ''}
+                  `).join('')}
                 </div>
-              `).join('')}
-            </div>
-            <button type="button" class="sp-bdl-more-toggle" data-act="toggle-attrs">
-              ${state.showMoreAttrs ? '▾ 收起补充属性' : '+ 补充属性'}
-            </button>
-            ${state.showMoreAttrs ? `
-              <div class="sp-bdl-field" style="margin-top:8px;">
-                <textarea class="sp-bdl-textarea" rows="2" data-field="customAttrs" placeholder="属性名:属性值（每行一条）">${esc(state.overrides.customAttrs)}</textarea>
-              </div>
-            ` : ''}
-          </div>
-
-          <!-- 5. 待处理（仅存在问题时显示） -->
-          ${activeReport.blockers.length ? `
-            <div class="sp-bdl-sec">
-              <div class="sp-bdl-sec-hd">
-                <b>${esc(activeReport.targetShortName)}待处理</b>
-                <span class="sub">${activeReport.blockers.length} 项</span>
-              </div>
-              <div class="sp-bdl-blockers">
-                ${activeReport.blockers.map((b) => `
-                  <div class="sp-bdl-issue is-${esc(b.severity)}" title="${esc(b.suggestion || '')}">
-                    <div class="sp-bdl-issue-hd">
-                      <span class="sp-bdl-tag is-${esc(b.severity)}">${esc(sevLabel[b.severity] || '提示')}</span>
-                      <span>${esc(b.field)}：${esc(b.message)}</span>
-                    </div>
-                    ${b.autoFix ? `<button type="button" class="sp-bdl-chip-btn" data-fix="${esc(b.autoFix)}">修复</button>` : ''}
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-
-          <!-- 6. 素材与打包 -->
-          <div class="sp-bdl-sec">
-            <div class="sp-bdl-sec-hd">
-              <b>素材与打包</b>
-              ${(!detailCount && typeof ensureDesc === 'function')
-                ? `<button type="button" class="sp-bdl-chip-btn" data-act="fetch-desc" ${state.fetchingDesc ? 'disabled' : ''}>${state.fetchingDesc ? '补采中…' : '↻ 补采详情图'}</button>`
-                : `<span class="sub">共享媒体 ${queuePreview.length} · ${targetCount} 张平台发品表</span>`}
-            </div>
-            <div class="sp-bdl-assets">
-              ${[
-                { k: 'includeMain', label: '主图', count: mainCount, unit: '张' },
-                { k: 'includeSku', label: 'SKU图', count: skuPicCount, unit: '张' },
-                { k: 'includeDetail', label: '详情图', count: detailCount, unit: '张' },
-                { k: 'includeVideo', label: '视频', count: videoCount, unit: '个' }
-              ].map((it) => `
-                <div class="sp-bdl-check-card ${state.options[it.k] ? 'is-on' : ''} ${it.count === 0 ? 'is-empty' : ''}" data-opt-toggle="${it.k}">
-                  <span class="sp-bdl-cb">${CHECK_SVG}</span>
-                  <div class="sp-bdl-check-meta">
-                    <b>${esc(it.label)}</b>
-                    <span>${it.count} ${it.unit}</span>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-
-            <div class="sp-bdl-opts-row">
-              <span class="sp-bdl-label">主图尺寸</span>
-              <div class="sp-bdl-seg">
+              ` : ''}
+              <div class="sp-bdl-assets">
                 ${[
-                  { v: 'original', l: '原图' },
-                  { v: '800', l: '800×800' },
-                  { v: '1000', l: '1000×1000' }
-                ].map((opt) => `
-                  <button type="button" class="${state.options.mainImageMode === opt.v ? 'is-on' : ''}" data-main-mode="${opt.v}">${opt.l}</button>
+                  { k: 'includeMain', label: '主图', count: mainCount },
+                  { k: 'includeSku', label: 'SKU图', count: skuPicCount },
+                  { k: 'includeDetail', label: '详情图', count: detailCount },
+                  { k: 'includeVideo', label: '视频', count: videoCount }
+                ].map((it) => `
+                  <div class="sp-bdl-acard ${state.options[it.k] ? 'is-on' : ''} ${it.count === 0 ? 'is-empty' : ''}" data-opt-toggle="${it.k}">
+                    <div class="sp-bdl-acard-l">
+                      <span class="sp-bdl-cb">${ICON_CHECK}</span>
+                      <b>${it.label}</b>
+                    </div>
+                    <span class="sp-bdl-acard-n">${it.count}</span>
+                  </div>
                 `).join('')}
               </div>
             </div>
 
-            <div class="sp-bdl-toggles">
-              <div class="sp-bdl-toggle-row ${state.options.deduplicate ? 'is-on' : ''}" data-opt-toggle="deduplicate" title="按文件字节自动合并重复图片，优先保留主图">
-                <span class="sp-bdl-cb">${CHECK_SVG}</span>
-                <span>图片去重</span>
+            <div class="sp-bdl-card">
+              <div class="sp-bdl-card-hd">
+                <b>打包规范</b>
+                <span class="sub">${focusSpec.recMainSize}px / ${focusSpec.detailWidth}px</span>
               </div>
-              <div class="sp-bdl-toggle-row ${state.options.includeStitch ? 'is-on' : ''}" data-opt-toggle="includeStitch" title="基于已下载详情图本地拼接，无需二次下载">
-                <span class="sp-bdl-cb">${CHECK_SVG}</span>
-                <span>拼接详情长图（${focusSpec.detailWidth}px）</span>
+              <div class="sp-bdl-opt-row">
+                <span class="sp-bdl-opt-name">主图尺寸</span>
+                <div class="sp-bdl-seg">
+                  ${[
+                    { v: 'original', l: '原图' },
+                    { v: '800', l: '800²' },
+                    { v: '1000', l: '1000²' }
+                  ].map((opt) => `
+                    <button type="button" class="${state.options.mainImageMode === opt.v ? 'is-on' : ''}" data-main-mode="${opt.v}">${opt.l}</button>
+                  `).join('')}
+                </div>
               </div>
+              <div class="sp-bdl-opt-row" title="按文件字节自动合并重复图片，优先保留主图">
+                <span class="sp-bdl-opt-name">图片去重</span>
+                <span class="sp-bdl-switch ${state.options.deduplicate ? 'is-on' : ''}" data-opt-toggle="deduplicate" role="switch" aria-checked="${state.options.deduplicate}"></span>
+              </div>
+              <div class="sp-bdl-opt-row" title="基于已下载详情图本地拼接，无需二次下载">
+                <span class="sp-bdl-opt-name">拼接详情长图（${focusSpec.detailWidth}px）</span>
+                <span class="sp-bdl-switch ${state.options.includeStitch ? 'is-on' : ''}" data-opt-toggle="includeStitch" role="switch" aria-checked="${state.options.includeStitch}"></span>
+              </div>
+            </div>
+
+            <div class="sp-bdl-card">
+              <div class="sp-bdl-card-hd">
+                <b>${esc(activeReport.targetShortName)}预检</b>
+                <span class="sub">${activeReport.blockers.length ? `${activeReport.blockers.length} 项待关注` : '全部通过'}</span>
+              </div>
+              ${activeReport.blockers.length ? `
+                <div class="sp-bdl-issues">
+                  ${activeReport.blockers.map((b) => `
+                    <div class="sp-bdl-issue" title="${esc(b.suggestion || '')}">
+                      <div class="sp-bdl-issue-l">
+                        <span class="sp-bdl-idot is-${esc(b.severity)}"></span>
+                        <span><b>${esc(b.field)}</b>：${esc(b.message)}</span>
+                      </div>
+                      ${b.autoFix ? `<button type="button" class="sp-bdl-chip-btn" data-fix="${esc(b.autoFix)}">修复</button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="sp-bdl-okbox">✓ 当前平台校验已全部就绪</div>`}
             </div>
           </div>
         </div>
 
+        <!-- 底部交付栏 -->
         <footer class="sp-bdl-ft">
-          <span class="sp-bdl-ft-note" title="${esc(activeReport.complianceNotice)}">按目标平台独立分表，上架前请核对类目与版权</span>
+          <div class="sp-bdl-manifest" title="${esc(activeReport.complianceNotice)}">
+            <span class="sp-bdl-mtag">${targetCount} 张发品表</span>
+            <span class="sp-bdl-mtag">SKU 明细</span>
+            <span class="sp-bdl-mtag">离线预览页</span>
+            <span class="sp-bdl-mtag">${queuePreview.length} 媒体</span>
+          </div>
           <div class="sp-bdl-ft-acts">
             <button type="button" class="sp-bdl-btn" data-act="close">取消</button>
             <button type="button" class="sp-bdl-btn primary" data-act="export" ${state.exporting ? 'disabled' : ''}>
-              ${state.exporting ? '打包中…' : (targetCount > 1 ? `导出 ${targetCount} 平台素材包` : '导出素材包')}
+              ${ICON_DL}
+              <span>${state.exporting ? '打包中…' : (targetCount > 1 ? `导出 ${targetCount} 平台素材包` : '导出素材包')}</span>
             </button>
           </div>
         </footer>
@@ -987,13 +1250,15 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
   mask.addEventListener('click', async (e) => {
     if (e.target === mask && !state.exporting) return close();
 
-    /* 多选目标平台切换 */
+    const platCheck = e.target.closest('[data-plat-check]');
     const platToggle = e.target.closest('[data-plat-toggle]');
     if (platToggle) {
       const k = platToggle.getAttribute('data-plat-toggle');
       const idx = state.selectedTargets.indexOf(k);
       if (idx >= 0) {
-        if (state.selectedTargets.length > 1) {
+        if (!platCheck && state.focusTarget !== k) {
+          state.focusTarget = k;
+        } else if (state.selectedTargets.length > 1) {
           state.selectedTargets.splice(idx, 1);
           if (state.focusTarget === k) state.focusTarget = state.selectedTargets[0];
         } else {
@@ -1007,7 +1272,6 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
       return;
     }
 
-    /* 点选某目标平台的候选叶子类目 */
     const leafBtn = e.target.closest('[data-pick-leaf]');
     if (leafBtn) {
       const [plat, leafId] = leafBtn.getAttribute('data-pick-leaf').split(':');
@@ -1019,7 +1283,6 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
       return;
     }
 
-    /* 点击平台行切换当前查看平台 */
     const focusRow = e.target.closest('[data-focus-plat]');
     if (focusRow) {
       state.focusTarget = focusRow.getAttribute('data-focus-plat');
@@ -1027,7 +1290,6 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
       return;
     }
 
-    /* 一键点选当前平台枚举选项 */
     const enumBtn = e.target.closest('[data-fs-enum]');
     if (enumBtn) {
       const raw = enumBtn.getAttribute('data-fs-enum');
