@@ -56,8 +56,7 @@ const TOOLS = [
       { k: 'stitch-desc', label: '详情长图' },
       { k: 'title-opt', label: '标题优化' },
       { k: 'sourcing', label: '全网找货' },
-      { k: 'profit-calc', label: '利润测算' },
-      { k: 'mobile-detail', label: '手机端' }
+      { k: 'profit-calc', label: '利润测算' }
     ]
   },
   {
@@ -434,19 +433,6 @@ export async function mountPanel(adapter) {
         state.active = 'sku';
         render();
         openPreview({ list, index: 0, label: 'SKU图', onDownload: (u) => runDownload('sku', [u], 'SKU图'), toast });
-        return;
-      }
-      case 'mobile-detail': {
-        const id = d.itemId || '';
-        if (!id) { toast('没拿到商品 ID', 'warning', 1600); return; }
-        const host = location.host;
-        let u;
-        if (/jd\.com/.test(host)) u = `https://item.m.jd.com/product/${id}.html`;
-        else if (/1688\.com/.test(host)) u = `https://m.1688.com/offer/${id}.html`;
-        else if (/yangkeduo|pinduoduo/.test(host)) u = `https://mobile.yangkeduo.com/goods.html?goods_id=${id}`;
-        else u = `https://item.m.taobao.com/awp/core/detail.htm?id=${id}`;
-        copy(u, '手机端链接已复制并打开');
-        window.open(u, '_blank');
         return;
       }
       case 'dl-buyer': {
