@@ -997,7 +997,7 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
                       <div class="sp-bdl-leaves">
                         ${(pf.recall.candidates || []).map((c) => {
                           const on = pf.targetLeaf && pf.targetLeaf.id === c.id;
-                          return `<button type="button" class="sp-bdl-leaf ${on ? 'is-on' : ''}" data-pick-leaf="${pf.targetPlatform}:${esc(c.id)}">${on ? '✓ ' : ''}${esc(c.path)}</button>`;
+                          return `<button type="button" class="sp-bdl-leaf ${on ? 'is-on' : ''}" data-pick-leaf="${pf.targetPlatform}:${esc(c.id)}">${esc(c.path)}</button>`;
                         }).join('')}
                       </div>
                     </div>`;
@@ -1155,7 +1155,7 @@ export function openBundleModal({ data: initialData, toast, ensureDesc }) {
                     </div>
                   `).join('')}
                 </div>
-              ` : `<div class="sp-bdl-okbox">✓ 当前平台校验已全部就绪</div>`}
+              ` : `<div class="sp-bdl-okbox"><span class="sp-bdl-sdot is-verified"></span>当前平台校验已全部就绪</div>`}
             </div>
           </div>
         </div>

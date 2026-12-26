@@ -607,9 +607,9 @@ export async function mountPanel(adapter) {
                 ${g.items.map((it) => {
                   const isOn = (it.k === 'save-pool' && state.inPool) || (it.k === 'watch-shop' && state.shopWatched);
                   const lbl = it.k === 'save-pool' && state.inPool
-                    ? '已入池 ✓'
+                    ? '已入池'
                     : it.k === 'watch-shop' && state.shopWatched
-                      ? '已关注 ✓'
+                      ? '已关注'
                       : it.label;
                   return `<span class="tool ${isOn ? 'is-on' : ''}" data-tool="${it.k}" title="${esc(it.label)}">${lbl}</span>`;
                 }).join('')}

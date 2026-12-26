@@ -1112,7 +1112,7 @@ export function buildPreviewHtml(draft, preflightOrMulti, fileList = [], dedupIn
 <script>
 function copyText(t, btn){
   navigator.clipboard.writeText(t).then(function(){
-    var old=btn.textContent; btn.textContent='已复制 ✓';
+    var old=btn.textContent; btn.textContent='已复制';
     setTimeout(function(){ btn.textContent=old; }, 1400);
   });
 }
