@@ -52,6 +52,8 @@
 └── 商品视频/                     # 主图视频
 ```
 
+![](docs/screenshot-bundle.png)
+
 ### 选品池与同屏竞品对比
 
 ![](docs/screenshot-pool.png)
@@ -63,6 +65,10 @@
 ### 标题优化与下拉热词
 
 ![](docs/screenshot-titleopt.png)
+
+### 全网找货与同款比价
+
+![](docs/screenshot-sourcing.png)
 
 ### 工具栏弹窗
 
