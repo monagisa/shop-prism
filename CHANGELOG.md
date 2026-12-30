@@ -26,7 +26,13 @@
 - **评价工作台分批续载（`page/rates.js` + `page/rates.html`）**：修复拉满首屏 550 条后底部仍显示转圈的误导状态，新增可点击「继续加载（+10 页）」按钮并恢复末页自动续拉下一页。
 - **拼多多 H5 分页全量 SKU 读取（`page/probe.js` + `adapters/pdd.js`）**：SKU 按页读取并按行独立 `WeakSet` 避免共享样式对象丢失，支持多维规格解析与 `saveH5` 防覆盖保护。
 - **扩展重载上下文失效防护（`script/content_scripts.js` + `source/ui/panel.js`）**：修复扩展重载后旧标签页 SPA 定时器持续报 `Extension context invalidated` / `reading 'getURL'` 的问题；侧边栏工具与评价入口新增上下文检测与刷新提示。
-- **工具箱精简（`source/ui/panel.js`）**：移除「商品」工具组中冗余的「手机端」按钮，工具区整齐排布为 6 项两行。
+- **京东与 1688 列表/落地页全链路修复（`adapters/registry.js` + `adapters/list.js`）**：
+  - 补全京东首页（`www.jd.com`）、新版店铺页（`shop.jd.com`）、热卖落地页（`re.m.jd.com`）、频道/活动页及移动详情页路由，并新增视觉卡片兜底扫描。
+  - 修复京东等站点拆分整数与小数 span 时价格误显 `¥00` 的问题。
+  - 新增 1688 首页（`www.1688.com/zw/hamlet.html`「为你推荐」流）视觉卡片扫描、`data-lazy-load-src` 懒加载图支持与埋点 Offer ID 识别。
+- **收藏店铺与交互精修（`core/pool.js` + `ui/panel.js` + `page/pool.html` + `page/pool.js` + `ui/bundle.js`）**：
+  - 「关注店铺」更名为「收藏店铺」，支持再次点击一键取消收藏/移出选品池，并在选品池店铺卡片内自动聚合已入池和浏览过的同店商品。
+  - 移除选中标签与按钮中的 `✓` 字符，移除「商品」工具组中冗余的「手机端」按钮。
 
 ---
 
