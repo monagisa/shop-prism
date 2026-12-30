@@ -22,8 +22,8 @@ const PLATFORMS = [
     key: 'ali1688',
     name: '1688',
     currency: '¥',
-    idRe: /(?:detail\.1688\.com\/offer\/|1688\.com\/offer\/|[?&]offerId=)(\d{6,})/i,
-    picHost: /alicdn/i
+    idRe: /(?:detail\.1688\.com\/offer\/|1688\.com\/offer\/|[?&](?:offerId|offer_id)=|offerId%3D|object_id["':=]+)(\d{6,})/i,
+    picHost: /alicdn|cbu01|1688\.com\/.*\.(?:jpe?g|png|webp)/i
   },
   {
     key: 'jd',
@@ -98,7 +98,7 @@ const txt = (el) => (el ? (el.innerText || el.textContent || '').replace(/\s+/g,
 
 /** 懒加载的图：真实地址常在 data-* 里，过滤掉 data:image 占位图 */
 function imgSrc(i) {
-  const attrs = ['data-lazy-img', 'data-lazy-src', 'data-src', 'data-original', 'data-ks-lazyload', 'data-actualsrc'];
+  const attrs = ['data-lazy-load-src', 'data-lazy-img', 'data-lazy-src', 'data-src', 'data-original', 'data-ks-lazyload', 'data-actualsrc'];
   for (const a of attrs) {
     const v = (i.getAttribute(a) || '').trim();
     if (v && !/^data:image\//i.test(v)) return v;
@@ -647,13 +647,70 @@ export function scanList(platform = listPlatform()) {
     }
   }
 
-  /* 1688 兜底：部分新版搜索卡片走点击跳转（data-offer-id / data-offerid），没有直接 detail.1688.com <a> */
-  if (!best.size && platform.key === 'ali1688') {
-    document.querySelectorAll('[data-offer-id], [data-offerid]').forEach((card) => {
-      const id = String(card.getAttribute('data-offer-id') || card.getAttribute('data-offerid') || '').trim();
-      if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
+  /* 1688 兜底：新版首页（www.1688.com/zw/hamlet.html「为你推荐」）与搜索流常走点击跳转或埋点属性，无直接 detail.1688.com <a> */
+  if (platform.key === 'ali1688') {
+    const extractAliOfferId = (el) => {
+      if (!el || el.nodeType !== 1) return '';
+      for (const attr of ['data-offer-id', 'data-offerid', 'offer-id', 'data-id', 'data-object-id', 'data-tracker', 'data-spm-anchor-id', 'href']) {
+        const v = String(el.getAttribute(attr) || '');
+        if (!v) continue;
+        if (/^\d{8,15}$/.test(v.trim())) return v.trim();
+        const m = v.match(/(?:offerId|offer_id|object_id|offer\/)[^\d]{0,4}(\d{8,15})/i);
+        if (m) return m[1];
+      }
+      const a = el.querySelector && el.querySelector('a[href]');
+      if (a) {
+        const m = String(a.href || '').match(platform.idRe);
+        if (m) return m[1];
+      }
+      return '';
+    };
+
+    document.querySelectorAll('[data-offer-id], [data-offerid], [offer-id]').forEach((card) => {
+      const id = extractAliOfferId(card);
+      if (!id || (!card.querySelector('img') && !bgImgSrc(card))) return;
       consider(id, `https://detail.1688.com/offer/${id}.html`, card);
     });
+
+    /* 视觉兜底：1688 首页推荐流 / 频道页（商品大图/背景图 + ¥ 价格） */
+    if (best.size < 3 || /^www\.1688\.com$/i.test(location.hostname)) {
+      const seenCards = new Set();
+      let idx = 0;
+      const mediaEls = [];
+      document.querySelectorAll('img').forEach((img) => {
+        const ir = img.getBoundingClientRect();
+        if (ir.width < 88 || ir.height < 88) return;
+        const src = normalizeImg(imgSrc(img));
+        if (src && platform.picHost.test(src)) mediaEls.push(img);
+      });
+      if (mediaEls.length < 4) {
+        document.querySelectorAll('[style*="background"], [class*="img" i], [class*="pic" i], [class*="cover" i]').forEach((el) => {
+          const ir = el.getBoundingClientRect();
+          if (ir.width < 88 || ir.height < 88 || ir.width > 420 || ir.height > 420) return;
+          const bg = bgImgSrc(el);
+          if (bg && platform.picHost.test(bg)) mediaEls.push(el);
+        });
+      }
+      mediaEls.forEach((media) => {
+        let cur = media.parentElement;
+        for (let d = 0; d < 7 && cur && cur !== document.body; d++) {
+          const r = cur.getBoundingClientRect();
+          if (r.width > 480 || r.height > 640) break;
+          if (r.width >= 120 && r.height >= 150 && /[¥￥]\s*\d/.test(txt(cur))) {
+            if (!seenCards.has(cur)) {
+              seenCards.add(cur);
+              idx += 1;
+              const oid = extractAliOfferId(cur) || (cur.parentElement && extractAliOfferId(cur.parentElement)) || '';
+              const a = cur.querySelector('a[href]');
+              const url = oid ? `https://detail.1688.com/offer/${oid}.html` : ((a && a.href) || location.href);
+              consider(oid || `ali_${idx}`, url, cur, { dedupeImg: true });
+            }
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      });
+    }
   }
 
   /* 拼多多批发兜底：若搜索卡片用 data-goods-id / data-gid 渲染而非 <a>，按属性反查 */
