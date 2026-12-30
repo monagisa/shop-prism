@@ -114,10 +114,22 @@ export const MODULES = [
     hosts: ["//s.1688.com/", "//search.1688.com/", "1688.com/page/offerlist", "1688.com/page/index"]
   },
   {
+    name: "jd_cps_detail",
+    mode: "detail",
+    adapter: "jd",
+    hosts: ["//re.m.jd.com/cps/item/", "//re.jd.com/cps/item/"]
+  },
+  {
     name: "list_jd",
     mode: "list",
     adapter: "list",
-    hosts: ["//www.jd.com/", "//search.jd.com/", "//search.jd.hk/", "//list.jd.com/", "//mall.jd.com/", "//shop.jd.com/", "//pro.jd.com/", "//prodev.jd.com/", "//miaosha.jd.com/", "//re.jd.com/"]
+    hosts: [
+      "//www.jd.com/", "//m.jd.com/", "//search.jd.com/", "//search.jd.hk/", "//so.m.jd.com/",
+      "//list.jd.com/", "//mall.jd.com/", "//shop.jd.com/",
+      "//pro.jd.com/", "//prodev.jd.com/", "//miaosha.jd.com/",
+      "//re.jd.com/", "//re.m.jd.com/", "//wqs.jd.com/", "//wq.jd.com/",
+      "//channel.jd.com/", "//chaoshi.jd.com/", "//global.jd.com/"
+    ]
   },
   {
     name: "list_taobao",

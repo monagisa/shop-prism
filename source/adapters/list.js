@@ -29,7 +29,7 @@ const PLATFORMS = [
     key: 'jd',
     name: '京东',
     currency: '¥',
-    idRe: /(?:item\.(?:m\.)?jd\.(?:com|hk)|npcitem\.jd\.(?:com|hk)|i-item\.jd\.com)\/(?:product\/)?(\d{6,})(?:\.html)?/i,
+    idRe: /(?:(?:item\.(?:m\.)?|npcitem\.|i-item\.)jd\.(?:com|hk)\/(?:product\/)?|re(?:\.m)?\.jd\.com\/cps\/item\/)(\d{6,})(?:\.html)?/i,
     picHost: /360buyimg|jd\.com/i
   },
   {
@@ -598,20 +598,20 @@ export function scanList(platform = listPlatform()) {
       if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
       consider(id, `https://item.jd.com/${id}.html`, card);
     });
-    /* 视觉兜底：京东首页/频道流无 data-sku 卡片（商品大图 + ¥ 价格） */
-    if (!best.size) {
+    /* 视觉兜底：京东首页/热卖页(re.m.jd.com)/频道流无 data-sku 卡片（商品大图 + ¥ 价格） */
+    if (best.size < 3) {
       const seenCards = new Set();
       let idx = 0;
       document.querySelectorAll('img').forEach((img) => {
         const ir = img.getBoundingClientRect();
-        if (ir.width < 96 || ir.height < 96) return;
+        if (ir.width < 88 || ir.height < 88) return;
         const src = normalizeImg(img.getAttribute('data-lazy-img') || img.getAttribute('data-src') || img.currentSrc || img.src || '');
         if (!src || !platform.picHost.test(src)) return;
         let cur = img.parentElement;
         for (let d = 0; d < 7 && cur && cur !== document.body; d++) {
           const r = cur.getBoundingClientRect();
           if (r.width > 480 || r.height > 620) break;
-          if (r.width >= 130 && r.height >= 170 && /[¥￥]\s*\d/.test(txt(cur))) {
+          if (r.width >= 120 && r.height >= 150 && /[¥￥]\s*\d/.test(txt(cur))) {
             if (!seenCards.has(cur)) {
               seenCards.add(cur);
               idx += 1;
