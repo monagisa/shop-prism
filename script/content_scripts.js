@@ -198,7 +198,9 @@
     taobao: () => /[?&](id|itemId|item_id)=\d{6,}/.test(location.href)
       || /\/item\/\d{6,}/.test(location.pathname)
       || /(^|\.)detail\.(tmall\.com|tmall\.hk|liangxinyao\.com|yao\.95095\.com)$|^traveldetail\./.test(host),
-    jd: () => /\/\d{6,}\.html$/.test(location.pathname),
+    jd: () => /\/\d{6,}\.html$/i.test(location.pathname)
+      || /\/product\/\d{6,}/i.test(location.pathname)
+      || /[?&](sku|wareId|productId)=\d{6,}/i.test(location.search),
     ali1688: () => /\/offer\/\d+\.html$/.test(location.pathname),
     douyin: () => /^haohuo\./.test(host)
       || /\/goods\/|\/product\/|\/shop\/|[?&](goods_id|product_id)=\d+/.test(location.href),

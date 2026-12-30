@@ -117,7 +117,7 @@ export const MODULES = [
     name: "list_jd",
     mode: "list",
     adapter: "list",
-    hosts: ["//search.jd.com/", "//list.jd.com/", "//mall.jd.com/"]
+    hosts: ["//www.jd.com/", "//search.jd.com/", "//search.jd.hk/", "//list.jd.com/", "//mall.jd.com/", "//shop.jd.com/", "//pro.jd.com/", "//prodev.jd.com/", "//miaosha.jd.com/", "//re.jd.com/"]
   },
   {
     name: "list_taobao",
@@ -326,7 +326,7 @@ export const MODULES = [
     name: "jd_detail",
     mode: "detail",
     adapter: "jd",
-    hosts: ["//item.jd.com/","//item.jd.hk/","//i-item.jd.com/","//search.jd.com/","//list.jd.com/","//npcitem.jd.hk/","//item.yiyaojd.com/","//item.jkcsjd.com/","//item.jingdonghealth.cn/","//ic-item.jd.com/"]
+    hosts: ["//item.jd.com/","//item.m.jd.com/","//item.jd.hk/","//i-item.jd.com/","//npcitem.jd.com/","//npcitem.jd.hk/","//wqitem.jd.com/","//search.jd.com/","//list.jd.com/","//item.yiyaojd.com/","//item.jkcsjd.com/","//item.jingdonghealth.cn/","//ic-item.jd.com/"]
   },
   {
     name: "jd_shop",

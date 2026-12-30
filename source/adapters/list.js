@@ -29,7 +29,7 @@ const PLATFORMS = [
     key: 'jd',
     name: '京东',
     currency: '¥',
-    idRe: /item\.jd\.com\/(\d+)\.html/i,
+    idRe: /(?:item\.(?:m\.)?jd\.(?:com|hk)|npcitem\.jd\.(?:com|hk)|i-item\.jd\.com)\/(?:product\/)?(\d{6,})(?:\.html)?/i,
     picHost: /360buyimg|jd\.com/i
   },
   {
@@ -79,7 +79,7 @@ export function listPlatform(host = location.hostname) {
      1688 订单指向 detail.1688.com/offer/n），所以复用同一套平台配置。
      额外传 order: true 让面板标题显示「订单商品」。 */
   if (/1688\.com$/i.test(host)) return PLATFORMS[0];
-  if (/jd\.com$/i.test(host)) return PLATFORMS[1];
+  if (/jd\.(com|hk)$/i.test(host)) return PLATFORMS[1];
   if (/(taobao|tmall|jiyoujia)\.com$/i.test(host) || /(taobao|tmall)\.hk$/i.test(host) || /(?:95095|liangxinyao)\.com$/i.test(host)) return PLATFORMS[2];
   if (/amazon\.(com|co\.uk|de|fr|es|it|co\.jp|ca|com\.au|com\.mx|sg|in)$/i.test(host)) {
     return { ...PLATFORMS[3], currency: amazonCurrency(host) };
@@ -585,15 +585,48 @@ export function scanList(platform = listPlatform()) {
     });
   }
 
-  /* 京东新版搜索页把商品链接换成了 div[data-sku] + JS 跳转，页面里一个
-     item.jd.com 的 <a> 都没有（2026-12 实测 274 张图、0 个商品链接）。
-     链接反推必然得 0，这里补一条 data-sku 路径。 */
-  if (!best.size && platform.key === 'jd') {
-    document.querySelectorAll('[data-sku]').forEach((card) => {
-      const id = String(card.getAttribute('data-sku') || '').trim();
+  /* 京东新版搜索页/首页/店铺页：部分卡片把商品链接换成 div[data-sku/data-skuid/data-wareid] + JS 跳转 */
+  if (platform.key === 'jd') {
+    document.querySelectorAll('[data-sku], [data-skuid], [data-wareid], [data-pid]').forEach((card) => {
+      const id = String(
+        card.getAttribute('data-sku')
+        || card.getAttribute('data-skuid')
+        || card.getAttribute('data-wareid')
+        || card.getAttribute('data-pid')
+        || ''
+      ).trim();
       if (!/^\d{6,}$/.test(id) || !card.querySelector('img')) return;
       consider(id, `https://item.jd.com/${id}.html`, card);
     });
+    /* 视觉兜底：京东首页/频道流无 data-sku 卡片（商品大图 + ¥ 价格） */
+    if (!best.size) {
+      const seenCards = new Set();
+      let idx = 0;
+      document.querySelectorAll('img').forEach((img) => {
+        const ir = img.getBoundingClientRect();
+        if (ir.width < 96 || ir.height < 96) return;
+        const src = normalizeImg(img.getAttribute('data-lazy-img') || img.getAttribute('data-src') || img.currentSrc || img.src || '');
+        if (!src || !platform.picHost.test(src)) return;
+        let cur = img.parentElement;
+        for (let d = 0; d < 7 && cur && cur !== document.body; d++) {
+          const r = cur.getBoundingClientRect();
+          if (r.width > 480 || r.height > 620) break;
+          if (r.width >= 130 && r.height >= 170 && /[¥￥]\s*\d/.test(txt(cur))) {
+            if (!seenCards.has(cur)) {
+              seenCards.add(cur);
+              idx += 1;
+              const a = cur.querySelector('a[href]');
+              const href = a ? a.href : '';
+              const m = href.match(platform.idRe);
+              const id = (m && m[1]) || `jd_card_${idx}`;
+              consider(id, m ? `https://item.jd.com/${id}.html` : (href || location.href), cur, { dedupeImg: true });
+            }
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      });
+    }
   }
 
   /* 1688 兜底：部分新版搜索卡片走点击跳转（data-offer-id / data-offerid），没有直接 detail.1688.com <a> */
