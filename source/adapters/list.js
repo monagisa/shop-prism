@@ -217,31 +217,41 @@ function priceFrom(el) {
   const curRe = /(?:US\$|CA\$|A\$|S\$|[¥￥$€£₹])/;
   const i = parts.findIndex((p) => curRe.test(p));
   if (i < 0) {
-    /* 不含货币符号的容器：整段是纯数字才算价格 */
-    const t = parts.join('').replace(/,/g, '');
-    return /^\d+(?:\.\d+)?$/.test(t) ? t : '';
+    /* 不含货币符号的容器：整段是纯数字才算价格，排除裸 "00" 等小数片段 */
+    const t = parts.join('').replace(/,/g, '').replace(/\s*\.\s*/g, '.');
+    if (!/^\d+(?:\.\d+)?$/.test(t)) return '';
+    if (/^0\d+$/.test(t)) return '';
+    return Number(t) > 0 ? t : '';
   }
 
-  const same = parts[i].replace(/(?:US\$|CA\$|A\$|S\$|[¥￥$€£₹])/g, '').replace(/,/g, '').trim();
+  const same = parts[i].replace(/(?:US\$|CA\$|A\$|S\$|[¥￥$€£₹])/g, '').replace(/,/g, '').replace(/\s*\.\s*/g, '.').trim();
   const inlineM = same.match(/^(\d+(?:\.\d+)?)/);
   let out = inlineM ? inlineM[1] : '';
 
   if (!out || !out.includes('.')) {
-    for (let k = i + 1; k < parts.length && k <= i + 3; k++) {
-      const seg = parts[k].replace(/,/g, '');
+    for (let k = i + 1; k < parts.length && k <= i + 4; k++) {
+      const seg = parts[k].replace(/,/g, '').replace(/\s*\.\s*/g, '.');
+      if (seg === '.' && out && !out.includes('.')) {
+        out += '.';
+        continue;
+      }
       if (/^\.?\d[\d.]*$/.test(seg)) {
-        if (out && !out.includes('.') && !seg.startsWith('.') && seg.length === 2) {
+        if (out && !out.includes('.') && !seg.startsWith('.') && seg.length <= 2) {
           out += '.' + seg;
           break;
         }
         out += seg;
+        if (out.includes('.')) break;
       } else break;
     }
   }
 
+  out = out.replace(/\.$/, '');
   if (out.startsWith('.')) out = '0' + out;
-  return /^\d+(?:\.\d+)?$/.test(out) ? out : '';
+  return /^\d+(?:\.\d+)?$/.test(out) && Number(out) > 0 ? out : '';
 }
+
+const PRICE_SUB_RE = /(?:dec|decimal|float|frac|cent|dot|symbol|unit|currency|icon|old|origin|del|strike|line-through|market|coupon|promo)/i;
 
 function pickPrice(card, text) {
   /* Amazon 拆分为 .a-price-whole + .a-price-fraction */
@@ -250,32 +260,40 @@ function pickPrice(card, text) {
     const w = (amzWhole.textContent || '').replace(/[^\d]/g, '');
     const amzFrac = card.querySelector('.a-price .a-price-fraction');
     const f = amzFrac ? (amzFrac.textContent || '').replace(/[^\d]/g, '') : '';
-    if (w) return f ? `${w}.${f}` : w;
+    if (w && Number(w) > 0) return f ? `${w}.${f}` : w;
   }
 
-  /* 淘宝把整数和小数拆成两个 span：priceInt=14 / priceFloat=.4，
-     取任何一个都不完整，所以先拼这一对。 */
-  const intEl = card.querySelector('[class*="priceInt" i]');
+  /* 淘宝/京东常把整数和小数拆成两个 span：priceInt/price-int + priceFloat/price-dec，先拼这一对 */
+  const intEl = card.querySelector('[class*="priceInt" i], [class*="price-int" i], [class*="price_int" i]');
   if (intEl) {
-    const i = (intEl.textContent || '').trim();
-    const floatEl = card.querySelector('[class*="priceFloat" i]');
-    const f = floatEl ? (floatEl.textContent || '').trim() : '';
-    if (/^\d+$/.test(i)) {
+    const i = (intEl.textContent || '').replace(/[^\d]/g, '');
+    const floatEl = card.querySelector('[class*="priceFloat" i], [class*="price-dec" i], [class*="price_dec" i], [class*="price-decimal" i], [class*="price_decimal" i]');
+    const f = floatEl ? (floatEl.textContent || '').replace(/[^\d.]/g, '') : '';
+    if (/^\d+$/.test(i) && Number(i) > 0) {
       const frac = /^\.?\d+$/.test(f) ? (f.startsWith('.') ? f : '.' + f) : '';
       return i + frac;
     }
   }
 
-  const boxes = [...card.querySelectorAll('[class*="price" i]')]
-    .map((e) => ({ e, v: priceFrom(e), len: (e.innerText || '').length }))
-    .filter((x) => x.v);
+  const curRe = /(?:US\$|CA\$|A\$|S\$|[¥￥$€£₹])/;
+  const rawBoxes = [...card.querySelectorAll('[class*="price" i]')]
+    .filter((e) => !PRICE_SUB_RE.test(String(e.className || '')))
+    .map((e) => {
+      const rawText = String(e.innerText || e.textContent || '').trim();
+      return { e, v: priceFrom(e), len: rawText.length, hasCur: curRe.test(rawText) };
+    })
+    .filter((x) => x.v && Number(x.v) > 0);
 
-  /* 价格容器越短越可能是纯价格，长的往往混了销量/地区 */
-  boxes.sort((a, b) => a.len - b.len);
+  /* 去掉被外层更完整价格包裹的子片段（例如外层「¥2980.90」里的小数 span「90」） */
+  const boxes = rawBoxes.filter((b) => {
+    if (b.hasCur) return true;
+    return !rawBoxes.some((outer) => outer !== b && outer.e.contains(b.e) && (outer.hasCur || outer.v.length > b.v.length));
+  });
 
-  for (const b of boxes) {
-    if (b.v !== '0') return b.v;
-  }
+  /* 优先含货币符号的纯价格容器（越短越纯粹，避免混入销量/包邮文案） */
+  boxes.sort((a, b) => (Number(b.hasCur) - Number(a.hasCur)) || (a.len - b.len));
+
+  if (boxes.length) return boxes[0].v;
 
   /* 兜底：整张卡片按行再找一次 */
   return priceFrom(card);
